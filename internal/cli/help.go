@@ -401,7 +401,10 @@ func addAuthHelp(registry map[string]helpTopic) {
 			{"--restart", "仅在用户明确确认后替换旧 Device 会话"},
 		},
 		Examples: []string{"contract-cli auth device-login --profile contract --timeout 5m"},
-		Notes:    []string{"普通 Agent 对话继续使用 auth init/complete；仅授权等待模式持续查询。拒绝、过期、取消或结果不确定时停止，不自动重启。"},
+		Notes: []string{
+			"普通 Agent 对话继续使用 auth init/complete；仅授权等待模式持续查询。本次失败停止，不自动循环重启。",
+			"用户再次主动连接可重新发起已结束或中断的授权；有效 pending 继续复用。刷新明确失效且凭据清理成功时，同一次连接继续授权。",
+		},
 	}
 	registry["auth init"] = helpTopic{
 		Name:    "auth init",

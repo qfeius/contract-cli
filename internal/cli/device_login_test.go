@@ -87,17 +87,26 @@ func TestDeviceLoginTimeoutDoesNotPollOrReplacePending(t *testing.T) {
 	}
 }
 
-func TestDeviceLoginTerminalStatesDoNotPoll(t *testing.T) {
+func TestDeviceLoginReconnectsOldTerminalStates(t *testing.T) {
 	for _, status := range []credential.PendingStatus{credential.PendingStatusDenied, credential.PendingStatusExpired, credential.PendingStatusUncertain, credential.PendingStatusChecking, credential.PendingStatusInvalidGrant} {
 		t.Run(string(status), func(t *testing.T) {
 			credentials := newLockedDeviceCredentialStore()
 			credentials.values["contract"] = pendingCredential(status)
-			app := newDeviceAuthStateTestApp(t, &bytes.Buffer{}, credentials, func(_ *http.Request) (*http.Response, error) {
-				t.Fatal("terminal state must not poll")
-				return nil, errors.New("unexpected request")
+			stdout := &bytes.Buffer{}
+			calls := 0
+			app := newDeviceAuthStateTestApp(t, stdout, credentials, func(request *http.Request) (*http.Response, error) {
+				calls++
+				if request.URL.Path != "/device" {
+					t.Fatal("must not exchange the old device code")
+				}
+				return jsonResponse(`{"device_code":"new-device","user_code":"new","verification_uri_complete":"https://myaccount.qfei.cn/device?user_code=new","expires_in":600,"interval":5}`), nil
 			})
-			if err := app.Run(context.Background(), []string{"auth", "device-login"}); err == nil {
-				t.Fatal("terminal state must fail")
+			if err := app.Run(context.Background(), []string{"auth", "device-login", "--timeout", "100ms"}); !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("expected new authorization to wait, got %v", err)
+			}
+			stored, err := credentials.Load("contract")
+			if err != nil || calls != 1 || stored.Pending.DeviceCode != "new-device" || !strings.Contains(stdout.String(), "user_code=new") {
+				t.Fatalf("new authorization not emitted: calls=%d error=%v output=%s", calls, err, stdout)
 			}
 		})
 	}
@@ -133,6 +142,21 @@ func TestDeviceLoginDoesNotRetryFailedTokenExchange(t *testing.T) {
 			err := app.Run(context.Background(), []string{"auth", "device-login", "--timeout", "3s"})
 			if err == nil || calls != 2 || strings.Contains(stdout.String(), "Authorization: authorized") {
 				t.Fatalf("calls=%d error=%v output=%s", calls, err, stdout)
+			}
+			nextOutput := &bytes.Buffer{}
+			nextCalls := 0
+			next := newDeviceAuthStateTestApp(t, nextOutput, credentials, func(request *http.Request) (*http.Response, error) {
+				nextCalls++
+				if nextCalls == 1 {
+					if request.URL.Path != "/device" {
+						t.Fatal("reconnect exchanged the old device code")
+					}
+					return jsonResponse(`{"device_code":"new-device","user_code":"new","verification_uri_complete":"https://myaccount.qfei.cn/device?user_code=new","expires_in":60,"interval":1}`), nil
+				}
+				return jsonResponse(`{"access_token":"new-access","refresh_token":"new-refresh","expires_in":3600}`), nil
+			})
+			if err := next.Run(context.Background(), []string{"auth", "device-login"}); err != nil || nextCalls != 2 || !strings.Contains(nextOutput.String(), "Authorization: authorized") {
+				t.Fatalf("next connection failed: calls=%d error=%v output=%s", nextCalls, err, nextOutput)
 			}
 		})
 	}

@@ -1,3 +1,11 @@
+## 2026-11-30 - WorkBuddy 显式重连恢复
+- 范围：device-login/startDeviceAuthorization、帮助、auth Skill、适配文档及重连回归。
+- 决策：仅 device-login 在新一次主动连接时恢复旧终态/中断状态；有效 pending 复用，本次失败不循环重启。
+- 刷新：明确 invalid_grant 且清理成功后，在原操作锁内重读凭据并继续申请；存储/网络异常停止，避免旧 Token 回写。
+- 兼容：auth login、init/complete、通用 Token 刷新错误契约不变；不修改服务端、连接器固定命令或发布流程。
+- 测试：先复现终态及双 Token 失效的失败，再补下一次连接、首次/复用、旧 init、失败保留与并发互斥回归。
+- 验证：make release-check 通过（Node 48 通过/3 跳过），授权相关 race 回归通过，exhaustive lint 0 issues。
+
 ## 2026-11-27 - WorkBuddy 适配提交与上架资料准备
 - 目标：GitHub qfeius/contract-cli 的 release，基线 985a2a2；不合入 blue，不修改原 auth login 或 init/complete 单次调用契约。
 - 验证：make release-check 全部通过，golangci-lint run --enable=exhaustive ./... 为 0 issues；真实授权与存储复查结果见适配说明。

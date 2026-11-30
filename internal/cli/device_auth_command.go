@@ -60,10 +60,11 @@ func (a *App) runAuthDeviceInit(ctx context.Context, args []string) error {
 	if outputFormat != "json" {
 		return errors.New("auth init only supports --output json")
 	}
-	return a.startDeviceAuthorization(ctx, profileName, restart, a.writeDeviceAuthOutput)
+	return a.startDeviceAuthorization(ctx, profileName, restart, false, a.writeDeviceAuthOutput)
 }
 
-func (a *App) startDeviceAuthorization(ctx context.Context, profileName string, restart bool, emit func(deviceAuthOutput) error) error {
+// allowReconnect is exclusive to a new, user-triggered device-login invocation.
+func (a *App) startDeviceAuthorization(ctx context.Context, profileName string, restart, allowReconnect bool, emit func(deviceAuthOutput) error) error {
 	profile, err := a.loadDeviceAwareProfile(profileName)
 	if err != nil {
 		return err
@@ -96,8 +97,24 @@ func (a *App) startDeviceAuthorization(ctx context.Context, profileName string, 
 	if restart && (errors.Is(loadErr, credential.ErrCredentialNotFound) || existing.Pending == nil) {
 		return errors.New("no device authorization to restart; run `contract-cli auth init --output json` without --restart")
 	}
+	if allowReconnect && !restart && deviceLoginNeedsNewAuthorization(existing.Pending, a.now()) {
+		a.logger.Info("device login reconnecting previous authorization", "profile", profile.Name, "previous_status", existing.Pending.EffectiveStatus())
+		restart = true
+	}
 	if !restart && existing.Pending == nil {
-		if reused, err := a.reuseDeviceAuthorization(ctx, profile, store, existing, emit); reused || err != nil {
+		reused, err := a.reuseDeviceAuthorization(ctx, profile, store, existing, emit)
+		if allowReconnect && errors.Is(err, ErrDeviceReauthorizationRequired) {
+			// Refresh invalid_grant has already saved the cleared token. Never
+			// persist the pre-refresh copy while creating the new pending grant.
+			existing, err = a.loadProductionDeviceCredential(profile, store)
+			if err != nil {
+				return err
+			}
+			if existing.Token != nil || existing.Pending != nil {
+				return errors.New("device credentials changed during reconnect; check authorization status before connecting again")
+			}
+			a.logger.Info("device login reconnecting after rejected refresh", "profile", profile.Name)
+		} else if reused || err != nil {
 			return err
 		}
 	}

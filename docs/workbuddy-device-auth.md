@@ -16,11 +16,14 @@ contract-cli auth device-login --profile contract --timeout 5m
 - 等待不超过命令超时和设备码有效期；已授权则复用或刷新现有凭据，直接成功退出。
 - 申请阶段有 9 秒上下文超时；依赖系统安全存储及时返回，仍需在目标客户端验证平台的 10 秒 URL 检测限制。
 - 使用服务端 `interval`，缺失时 5 秒。只有明确 `authorization_pending` 继续；`slow_down` 增加 5 秒并保存到待授权状态，供续接时遵循。
-- 拒绝、过期、无效 grant、busy、未知网络结果或持久化失败均退出非零；不重发未知结果，不自动替换旧授权。保留既有 init 的仅 TCP 拨号未发送请求时重试一次的规则。
+- 本次等待遇到拒绝、过期、无效 grant、busy、未知网络结果或持久化失败仍退出非零，不自动循环重新授权。用户下一次主动点击连接（再次执行 device-login）时，可替换上次 denied/expired/invalid_grant/uncertain 或中断遗留 checking；仍有效的 pending 复用原链接，未知状态和 busy 不覆盖。保留既有 init 的仅 TCP 拨号未发送请求时重试一次的规则。
+- 连接时刷新返回明确 invalid_grant 且失效 Token 清理成功，在同一次连接中继续申请设备码；清理失败、其他刷新错误不继续。处理均复用现有操作锁，重新读取清理后的凭据；新会话申请成功后再替换旧 Pending，不提前删除恢复状态。
 - 等待期间不持续持有凭据锁；每次查询复用已有授权操作锁，并校验授权链接未被另一操作替换。
 - 成功结果仍写入原 Device CredentialStore。`auth status` 只读，`auth logout` 仍走原有撤销和清理流程。
 
 原 `auth init/complete` 的 JSON 输出及单次调用契约不变；新增等待模式不会在普通 Agent 对话中自动启用。旧 OAuth `auth login` 不修改，也不作为本连接器方案。
+
+连接器固定命令不加 `--restart`；首次连接和失败后的新一次连接都可使用同一条 device-login 命令。普通 Agent 仍需先询问用户，再按原 auth init/complete 规则处理终态。重新连接不会重放此前失败的合同业务操作。
 
 ## 上架配置
 
@@ -36,7 +39,7 @@ contract-cli auth device-login --profile contract --timeout 5m
 
 ## 验证边界
 
-- 回归包含链接输出后才查询、凭据保存/复用、不泄漏 Token、pending/slow_down、拒绝/过期/不确定状态、取消、超时、并发替换防护和旧授权 API 兼容。
+- 回归包含链接输出后才查询、凭据保存/复用、不泄漏 Token、pending/slow_down、失败后的新一次连接、刷新失效后的同次重连、清理/保存失败、取消、超时、并发替换防护和旧授权 API 兼容。
 - `scripts/workbuddy-auth-lifecycle.test.js` 提取已安装客户端的实际授权调度方法，使用无网络的真实子进程验证默认 URL 模式提前终止、配置后两类入口保留进程直到结果、取消及非零退出；没有安装 WorkBuddy 时跳过客户端专项测试，配置断言始终执行。这不是账号授权端到端测试。
 - macOS/Windows 仍复用已有桌面识别与系统安全存储；未知宿主及云端不放宽隔离。
 - Linux 当前依旧是任务隔离/Secret Service 路径。如果连接器进程没有任务标识，或重启后的凭据范围改变，不能保证连接器跨重启可用；这是客户端存储适配边界，不是服务端需要回调。本轮不伪造固定任务 ID、不扩大共享权限，Linux 上架前需专项验证。

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"time"
+
+	"cn.qfei/contract-cli/internal/credential"
 )
 
 const maxDeviceLoginWait = 5 * time.Minute
@@ -43,7 +45,7 @@ func (a *App) deviceLogin(ctx context.Context, profile string, restart bool) err
 	profile = selected.Name
 	var started deviceAuthOutput
 	startCtx, cancel := context.WithTimeout(ctx, 9*time.Second)
-	err = a.startDeviceAuthorization(startCtx, profile, restart, func(output deviceAuthOutput) error {
+	err = a.startDeviceAuthorization(startCtx, profile, restart, true, func(output deviceAuthOutput) error {
 		started = output
 		return nil
 	})
@@ -58,6 +60,21 @@ func (a *App) deviceLogin(ctx context.Context, profile string, restart bool) err
 		return deviceLoginStateError(started.Status)
 	}
 	return a.waitForDeviceLogin(ctx, profile, started)
+}
+
+func deviceLoginNeedsNewAuthorization(pending *credential.PendingTransaction, now time.Time) bool {
+	if pending == nil {
+		return false
+	}
+	switch pending.EffectiveStatus() {
+	case credential.PendingStatusPending:
+		return !now.Before(pending.ExpiresAt)
+	case credential.PendingStatusDenied, credential.PendingStatusExpired, credential.PendingStatusInvalidGrant,
+		credential.PendingStatusUncertain, credential.PendingStatusChecking:
+		return true
+	default:
+		return false
+	}
 }
 
 func (a *App) waitForDeviceLogin(ctx context.Context, profile string, started deviceAuthOutput) error {
