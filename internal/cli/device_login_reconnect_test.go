@@ -165,8 +165,16 @@ func (s *reconnectFailStore) Save(name string, value credential.DeviceCredential
 }
 
 func TestDeviceLoginConcurrentReconnectDoesNotReplaceActiveOperation(t *testing.T) {
+	for _, status := range []credential.PendingStatus{credential.PendingStatusUncertain, credential.PendingStatusPending} {
+		t.Run(string(status), func(t *testing.T) { testDeviceLoginConcurrentReconnect(t, status) })
+	}
+}
+
+func testDeviceLoginConcurrentReconnect(t *testing.T, status credential.PendingStatus) {
 	store := newLockedDeviceCredentialStore()
-	store.values["contract"] = pendingCredential(credential.PendingStatusUncertain)
+	old := pendingCredential(status)
+	old.Pending.PollIntervalSeconds = 1
+	store.values["contract"] = old
 	workspace := t.TempDir()
 	entered, release := make(chan struct{}), make(chan struct{})
 	var once sync.Once

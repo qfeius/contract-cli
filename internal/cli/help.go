@@ -404,6 +404,7 @@ func addAuthHelp(registry map[string]helpTopic) {
 		Notes: []string{
 			"普通 Agent 对话继续使用 auth init/complete；仅授权等待模式持续查询。本次失败停止，不自动循环重启。",
 			"用户再次主动连接可重新发起已结束或中断的授权；有效 pending 继续复用。刷新明确失效且凭据清理成功时，同一次连接继续授权。",
+			"复用旧 pending 前按剩余轮询间隔核对服务端；已拒绝或失效则换新码，已授权则成功退出，核对失败不展示旧链接。",
 		},
 	}
 	registry["auth init"] = helpTopic{

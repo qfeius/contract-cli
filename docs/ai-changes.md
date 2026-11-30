@@ -1,3 +1,12 @@
+## 2026-11-30 - WorkBuddy 旧 pending 重连前核对
+- 范围：device-login、Device 授权锁内检查、待授权调度元数据、帮助、auth Skill 和适配文档。
+- 决策：旧 pending 展示前核对；明确拒绝/失效才同次换码，已授权保存成功，仍 pending 才复用；本轮拒绝/未知结果不循环重启。
+- 并发：检查和换码持有同一操作锁；存储、网络、取消失败停止，不输出未验证旧链接。
+- 退避：保存 next_poll_at，旧凭据补齐；跨进程只等待剩余间隔，避免超过启动预算的退避每次从头计时。
+- 兼容：原 auth login/init/complete 调用契约不变，新增本地调度字段；不改服务端、发布、Tag 或交付分支。
+- 测试：先复现进程超时退出后浏览器拒绝，以及长退避无法续接，再覆盖换码、已授权、当前拒绝、slow_down、存储失败及并发。
+- 验证：make release-check 通过（Node 48 通过/3 平台跳过）；授权 race 回归通过；exhaustive lint 0 issues；尚未重新验收真实 WorkBuddy 按钮。
+
 ## 2026-11-30 - WorkBuddy 显式重连恢复
 - 范围：device-login/startDeviceAuthorization、帮助、auth Skill、适配文档及重连回归。
 - 决策：仅 device-login 在新一次主动连接时恢复旧终态/中断状态；有效 pending 复用，本次失败不循环重启。

@@ -8,6 +8,7 @@ import (
 	"io"
 	"time"
 
+	"cn.qfei/contract-cli/internal/config"
 	"cn.qfei/contract-cli/internal/credential"
 )
 
@@ -75,6 +76,38 @@ func deviceLoginNeedsNewAuthorization(pending *credential.PendingTransaction, no
 	default:
 		return false
 	}
+}
+
+func (a *App) recheckDeviceLoginPendingUnderLock(ctx context.Context, profile config.Profile, store credential.Store, stored credential.DeviceCredential) (deviceAuthOutput, error) {
+	a.logger.Info("device login checking previous pending authorization", "profile", profile.Name)
+	var checked deviceAuthOutput
+	pending := stored.Pending
+	// Legacy credentials lack a schedule. Save it once so short-lived processes
+	// resume the backoff instead of restarting it on every connection attempt.
+	if pending.NextPollAt.IsZero() {
+		pending.NextPollAt = a.now().Add(deviceLoginInterval(pending.PollIntervalSeconds))
+		if err := store.Save(profile.Name, stored); err != nil {
+			a.logger.Warn("device login pending schedule save failed", "profile", profile.Name)
+			return checked, fmt.Errorf("save pending authorization polling schedule: %w", err)
+		}
+	}
+	if err := waitDeviceLoginInterval(ctx, max(0, pending.NextPollAt.Sub(a.now()))); err != nil {
+		a.logger.Warn("device login pending check canceled before request", "profile", profile.Name)
+		return checked, err
+	}
+	if err := ctx.Err(); err != nil {
+		return checked, err
+	}
+	err := a.completeDeviceAuthorizationUnderLock(ctx, profile, store, pending.VerificationURIComplete, func(output deviceAuthOutput) error {
+		checked = output
+		return nil
+	})
+	if err != nil || ctx.Err() != nil {
+		a.logger.Warn("device login previous pending check failed", "profile", profile.Name)
+		return checked, errors.Join(err, ctx.Err())
+	}
+	a.logger.Info("device login previous pending checked", "profile", profile.Name, "status", checked.Status)
+	return checked, nil
 }
 
 func (a *App) waitForDeviceLogin(ctx context.Context, profile string, started deviceAuthOutput) error {

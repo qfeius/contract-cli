@@ -101,6 +101,28 @@ func (a *App) startDeviceAuthorization(ctx context.Context, profileName string, 
 		a.logger.Info("device login reconnecting previous authorization", "profile", profile.Name, "previous_status", existing.Pending.EffectiveStatus())
 		restart = true
 	}
+	if allowReconnect && !restart && existing.Pending != nil && existing.Pending.EffectiveStatus() == credential.PendingStatusPending {
+		// The browser may have finished while the previous CLI process was absent.
+		// Check before exposing the old URL, holding the lock through any replacement.
+		checked, err := a.recheckDeviceLoginPendingUnderLock(ctx, profile, store, existing)
+		if err != nil {
+			return err
+		}
+		switch checked.Status {
+		case "succeeded":
+			return emit(deviceAuthOutput{Status: "authorized"})
+		case "pending":
+		case "denied", "expired", "restart_required":
+			a.logger.Info("device login replacing old grant rejected by server", "profile", profile.Name, "status", checked.Status)
+			restart = true
+		default:
+			return deviceLoginStateError(checked.Status)
+		}
+		existing, err = a.loadProductionDeviceCredential(profile, store)
+		if err != nil {
+			return err
+		}
+	}
 	if !restart && existing.Pending == nil {
 		reused, err := a.reuseDeviceAuthorization(ctx, profile, store, existing, emit)
 		if allowReconnect && errors.Is(err, ErrDeviceReauthorizationRequired) {
@@ -156,6 +178,7 @@ func (a *App) startDeviceAuthorization(ctx context.Context, profileName string, 
 		VerificationURIComplete: response.VerificationURIComplete, TokenEndpoint: user.TokenEndpoint,
 		ClientID: user.DeviceClientID, ExpiresAt: expiresAt,
 		PollIntervalSeconds: response.Interval,
+		NextPollAt:          a.now().Add(deviceLoginInterval(response.Interval)),
 	}
 	existing.DeviceProfile = snapshotDeviceProfile(profile)
 	if err := store.Save(profile.Name, existing); err != nil {
@@ -213,6 +236,11 @@ func (a *App) completeDeviceAuthorization(ctx context.Context, profileName, expe
 	}
 	defer release()
 
+	return a.completeDeviceAuthorizationUnderLock(ctx, profile, store, expectedURI, emit)
+}
+
+// The caller owns the profile operation lock for the entire check and persistence.
+func (a *App) completeDeviceAuthorizationUnderLock(ctx context.Context, profile config.Profile, store credential.Store, expectedURI string, emit func(deviceAuthOutput) error) error {
 	stored, err := a.loadProductionDeviceCredential(profile, store)
 	if err != nil {
 		return err
@@ -263,6 +291,7 @@ func (a *App) completeDeviceAuthorization(ctx context.Context, profileName, expe
 		switch {
 		case oauth.IsDeviceGrantError(err, "authorization_pending"):
 			stored.Pending.Status = credential.PendingStatusPending
+			stored.Pending.NextPollAt = a.now().Add(deviceLoginInterval(stored.Pending.PollIntervalSeconds))
 			if saveErr := store.Save(profile.Name, stored); saveErr != nil {
 				return fmt.Errorf("restore pending device authorization: %w", saveErr)
 			}
@@ -270,6 +299,7 @@ func (a *App) completeDeviceAuthorization(ctx context.Context, profileName, expe
 		case oauth.IsDeviceGrantError(err, "slow_down"):
 			stored.Pending.Status = credential.PendingStatusPending
 			stored.Pending.PollIntervalSeconds = int64(min(deviceLoginInterval(stored.Pending.PollIntervalSeconds)+5*time.Second, maxDeviceLoginWait) / time.Second)
+			stored.Pending.NextPollAt = a.now().Add(deviceLoginInterval(stored.Pending.PollIntervalSeconds))
 			a.logger.Info("device authorization polling slowed down", "profile", profile.Name)
 			if saveErr := store.Save(profile.Name, stored); saveErr != nil {
 				return fmt.Errorf("restore slowed down device authorization: %w", saveErr)
