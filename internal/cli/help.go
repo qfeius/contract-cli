@@ -204,6 +204,7 @@ func helpRegistry() map[string]helpTopic {
 		{"contract-cli config add [flags]", "初始化或更新 profile"},
 		{"contract-cli auth init [flags]", "发起 Device 用户授权"},
 		{"contract-cli auth complete [flags]", "单次查询 Device 授权结果"},
+		{"contract-cli auth device-login [flags]", "连接器设备码登录并等待授权"},
 		{"contract-cli auth login [flags]", "登录 user 或 app 身份"},
 		{"contract-cli auth status [flags]", "查看授权状态"},
 		{"contract-cli auth logout [flags]", "登出指定身份"},
@@ -383,10 +384,27 @@ func addAuthHelp(registry map[string]helpTopic) {
 		Commands: []helpCommand{
 			{"contract-cli auth init [flags]", "发起 Device 用户授权"},
 			{"contract-cli auth complete [flags]", "单次查询 Device 授权结果"},
+			{"contract-cli auth device-login [flags]", "连接器设备码登录并等待授权"},
 			{"contract-cli auth login [flags]", "登录 user 或 app 身份"},
 			{"contract-cli auth status [flags]", "查看授权状态"},
 			{"contract-cli auth logout [flags]", "登出指定身份"},
 			{"contract-cli auth use [flags]", "切换默认业务身份"},
+		},
+	}
+	registry["auth device-login"] = helpTopic{
+		Name:    "auth device-login",
+		Summary: "供连接器调度的 Device Grant 登录：输出授权链接并按间隔主动查询，不使用浏览器回调。",
+		Usage:   []string{"contract-cli auth device-login [flags]"},
+		Flags: []helpFlag{
+			{"--profile <name>", "固定使用选定的生产 profile"},
+			{"--timeout <duration>", "最大等待时间，默认及上限为 5m"},
+			{"--restart", "仅在用户明确确认后替换旧 Device 会话"},
+		},
+		Examples: []string{"contract-cli auth device-login --profile contract --timeout 5m"},
+		Notes: []string{
+			"普通 Agent 对话继续使用 auth init/complete；仅授权等待模式持续查询。本次失败停止，不自动循环重启。",
+			"用户再次主动连接可重新发起已结束或中断的授权；有效 pending 继续复用。刷新明确失效且凭据清理成功时，同一次连接继续授权。",
+			"复用旧 pending 前按剩余轮询间隔核对服务端；已拒绝或失效则换新码，已授权则成功退出，核对失败不展示旧链接。",
 		},
 	}
 	registry["auth init"] = helpTopic{
