@@ -128,7 +128,7 @@ CRITICAL — 开始前 MUST 先读取 [../contract-cli-shared/SKILL.md](../contr
 - `contract get`、`contract search`、`contract create`、`contract sync-user-groups`、`contract text`、`contract category list`、`contract template list`、`contract template get`、`contract template instantiate`、`contract upload-file`、`contract download-file`、`contract approval get` 同时支持 `--as user` 和 `--as app`
 - `contract search-v2`、`contract field update`、`contract sign switch-to-paper`、`contract sign-url get`、`contract form attribute list`、`contract authorization grant`、`contract esign *`、`contract submit`、`contract resubmit`、`contract patch`、`contract delete`、`contract print-file`、`contract share get`、`contract share batch-create`、`contract cooperation link get`、`contract cooperation record get`、`contract cooperation search --as app`、`contract cooperation file get/download`、`contract approval start` 当前仅支持 `--as app`
 - `contract summary query/generate`、`contract approval comment list/create`、`contract approval task list/approve/reject` 当前仅支持 `--as user`
-- `contract create` 当前直接接收原始创建请求体，不额外暴露 `--template`
+- `contract create` 接收原始创建请求体，也支持 `--text-file-id` 和 `--contract-cause-file-id-list` 覆盖对应字段，在同一次创建请求中提交主合同和标准合同附件；不额外暴露 `--template`
 - `contract create --as app` 走 `POST /open-apis/contract/v1/contracts`
 - `contract create --as app` 的请求体必须自己带 `create_user_id`
 - `contract create` 的推荐阅读顺序是：

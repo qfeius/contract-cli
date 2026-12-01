@@ -11,16 +11,17 @@ grep -q "go build" "$ROOT_DIR/tests/release/local-install.sh"
 grep -q -- "-trimpath" "$ROOT_DIR/tests/release/local-install.sh"
 grep -q "go install -trimpath" "$ROOT_DIR/Makefile"
 
-# 正式源码仅内置 prod；旧版链接参数和 dev 标签均不得开启其他环境。
+# 四环境是源码能力，默认构建、旧链接参数和 dev 标签应提供相同入口。
+DEFAULT_HELP_OUTPUT="$(cd "$ROOT_DIR" && go run ./cmd/contract-cli config add --help)"
 LEGACY_HELP_OUTPUT="$(cd "$ROOT_DIR" && go run -ldflags '-X cn.qfei/contract-cli/internal/cli.testBuild=true' ./cmd/contract-cli config add --help)"
-if [[ "$LEGACY_HELP_OUTPUT" != *"--env <prod>"* || "$LEGACY_HELP_OUTPUT" == *"test"* || "$LEGACY_HELP_OUTPUT" == *"--env blue"* || "$LEGACY_HELP_OUTPUT" == *"--env dev"* ]]; then
-  echo "legacy build flag exposed a non-production environment" >&2
+if [[ "$DEFAULT_HELP_OUTPUT" != *"--env <prod|dev|test|blue>"* || "$DEFAULT_HELP_OUTPUT" != *"默认 prod"* || "$LEGACY_HELP_OUTPUT" != "$DEFAULT_HELP_OUTPUT" ]]; then
+  echo "default and legacy builds must expose all four environments with prod as default" >&2
   exit 1
 fi
 
 DEV_TAG_HELP_OUTPUT="$(cd "$ROOT_DIR" && go run -tags dev ./cmd/contract-cli config add --help)"
-if [[ "$DEV_TAG_HELP_OUTPUT" != *"--env <prod>"* || "$DEV_TAG_HELP_OUTPUT" == *"test"* || "$DEV_TAG_HELP_OUTPUT" == *"--env blue"* || "$DEV_TAG_HELP_OUTPUT" == *"--env dev"* ]]; then
-  echo "dev build tag exposed a non-production environment" >&2
+if [[ "$DEV_TAG_HELP_OUTPUT" != "$DEFAULT_HELP_OUTPUT" ]]; then
+  echo "dev build tag changed the supported environment presets" >&2
   exit 1
 fi
 

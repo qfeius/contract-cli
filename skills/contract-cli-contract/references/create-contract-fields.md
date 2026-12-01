@@ -46,11 +46,43 @@ contract-cli contract create \
 - `--as app` 时，请求体必须自己带 `create_user_id`
 - `--input-file` 与 `--data` 互斥
 - `--file` 不是 JSON 请求体参数；它只用于 `contract upload-file` 真实二进制上传
-- CLI 只透传请求体，不做字段级本地校验，不自动补默认值
+- CLI 不自动补默认值；仅对本次新增的文件参数及标准合同附件列表做本地校验，其他字段继续透传
 - `text_file_id`、`contract_cause_file_id_list`、`attachment_file_id_list`、`scan_file_id` 都必须传平台文件 id，不能传本地路径
 - CLI 不自动创建模板实例；模板模式需要你先拿到 `template_instance_id`
 
-### 1.1 `contract_category_abbreviation` 的来源
+### 1.1 同时提交主合同和标准合同附件
+
+按 [PRD Story2](https://zhishuqifei.feishu.cn/docx/W45kdCbQTob0fFxdSqvc2sHNn2c#doxcnahkGFk77vbMVs6Poe2wDbc)，取得主合同和附件的平台文件 ID 后，在同一次创建调用中提交：
+
+```bash
+# contract-create.json 提供合同分类、名称、交易方等其他创建信息。
+contract-cli contract create \
+  --profile contract \
+  --as user \
+  --input-file contract-create.json \
+  --text-file-id file_main \
+  --contract-cause-file-id-list '["file_scope","file_quote"]'
+```
+
+两项参数分别覆盖 JSON 请求体中的 `text_file_id` 和 `contract_cause_file_id_list`。也可以不传这两个 flag，直接将以下字段合入完整创建 JSON：
+
+```json
+{
+  "text_file_id": "file_main",
+  "contract_cause_file_id_list": ["file_scope", "file_quote"]
+}
+```
+
+- 支持 `--as user` 和 `--as app`；app 请求体仍需自行提供 `create_user_id`。
+- 标准「合同附件」使用 `contract_cause_file_id_list`；`attachment_file_id_list` 是「其他附件」，不能代用。上传标准合同附件时用 `contract upload-file --file <path> --file-type cause` 获取文件 ID。
+- 省略附件列表或传 `[]`，可仅用主合同创建；`--contract-cause-file-id-list '[]'` 会覆盖 JSON 中已有的列表。
+- 每份合同最多 30 个标准合同附件，列表项必须是非空字符串 ID；CLI 在发送创建请求前校验，不会静默截断或丢弃附件。
+- 标准合同附件支持 PDF、DOC、DOCX、XLSX、XLS，单份不超过 200 MB；文件格式、大小、引用和写入权限由服务端统一校验，不能仅凭文件 ID 在 CLI 本地判断。
+- 租户灰度由服务端统一处理，与 PC、API、MCP 使用同一范围；未开放、附件无效或权限不足等业务失败会保留完整反馈并以错误退出，不会降级为无附件创建。
+- 草稿和直接协商均提交同一组附件，写入标准「合同附件」字段；直接协商的首轮列表由服务端带入该组附件。先预审再协商时，AI 预审仍只审查主文件。
+- 本期 CLI 仅支持创建时随主合同提交附件；上传后的字段提取及结果获取属于开放平台 API 范围，创建命令不自动发起提取。模板创建、多合同申请、其他附件及自定义附件字段沿用原流程。
+
+### 1.2 `contract_category_abbreviation` 的来源
 
 `contract_category_abbreviation` 不是固定枚举，也不能根据分类名称猜测。创建合同前，必须用与创建命令相同的 `--profile` 和 `--as` 查询合同分类：
 
@@ -89,7 +121,7 @@ data.contract_category_resource_vo.category_resources[].children[].abbreviation
 - 是否选择了非末级分类
 - 该分类是否属于当前租户，并且对创建命令使用的身份可见
 
-### 1.2 填写所属项目
+### 1.3 填写所属项目
 
 创建普通合同（业务类型 `0`）或补充协议（业务类型 `2`）时，可以在创建请求体根对象中加入 `project_changes`。使用与创建命令相同的 `--profile` 和 `--as` 查询可选项目，把选中项目的 `project_id` 原样填入 `add_project_ids`。
 

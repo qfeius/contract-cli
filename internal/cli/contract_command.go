@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -226,8 +227,12 @@ func (a *App) runContractText(ctx context.Context, args []string) error {
 	return a.renderOpenPlatformResponse(options, response)
 }
 
+/*
+runContractCreate 将主合同和标准合同附件合并到同一次创建请求，保留 user/app 的原有路由。
+入参 ctx（context.Context）为调用上下文，args（[]string）为创建命令参数；返回 error 为参数、请求或业务失败。
+*/
 func (a *App) runContractCreate(ctx context.Context, args []string) error {
-	parsed, err := parseArgs(args, structuredValueFlags(), commonBoolFlags())
+	parsed, err := parseArgs(args, structuredValueFlags("--text-file-id", "--contract-cause-file-id-list"), commonBoolFlags())
 	if err != nil {
 		return err
 	}
@@ -238,6 +243,24 @@ func (a *App) runContractCreate(ctx context.Context, args []string) error {
 	options := parseCommandOptions(parsed)
 	bodyObject, err := resolveJSONObjectBody(ctx, options, true)
 	if err != nil {
+		return err
+	}
+	// 显式文件参数覆盖同名 JSON 字段，其余合同信息保留原值，不改变金额等数字的精度。
+	if parsed.HasValue("--text-file-id") {
+		fileID := strings.TrimSpace(parsed.String("--text-file-id"))
+		if fileID == "" {
+			return fmt.Errorf("--text-file-id must be a non-empty platform file ID")
+		}
+		bodyObject["text_file_id"] = fileID
+	}
+	if parsed.HasValue("--contract-cause-file-id-list") {
+		var fileIDs any // 标准「合同附件」文件 ID 数组，与「其他附件」字段独立。
+		if err := json.Unmarshal([]byte(parsed.String("--contract-cause-file-id-list")), &fileIDs); err != nil {
+			return fmt.Errorf("--contract-cause-file-id-list must be a JSON array of platform file IDs: %w", err)
+		}
+		bodyObject["contract_cause_file_id_list"] = fileIDs
+	}
+	if err := validateContractCreateAttachments(bodyObject); err != nil {
 		return err
 	}
 	body, err := marshalJSONObject(bodyObject)
@@ -253,7 +276,33 @@ func (a *App) runContractCreate(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	return a.renderOpenPlatformResponse(options, response)
+	return a.renderCheckedContractResponse("contract create", options, response)
+}
+
+/*
+validateContractCreateAttachments 校验附件列表结构及数量，避免在附件参数错误时发起创建。
+入参 body（map[string]any）为已合并命令参数的创建请求体；返回 error 为校验失败原因，合法或省略附件时为 nil。
+*/
+func validateContractCreateAttachments(body map[string]any) error {
+	value, exists := body["contract_cause_file_id_list"]
+	if !exists {
+		return nil
+	}
+	fileIDs, ok := value.([]any)
+	if !ok {
+		return fmt.Errorf("contract_cause_file_id_list must be a JSON array of platform file IDs")
+	}
+	if len(fileIDs) > 30 {
+		return fmt.Errorf("contract_cause_file_id_list supports at most 30 attachments; got %d", len(fileIDs))
+	}
+	for index, value := range fileIDs {
+		fileID, ok := value.(string)
+		if !ok || strings.TrimSpace(fileID) == "" {
+			return fmt.Errorf("contract_cause_file_id_list[%d] must be a non-empty platform file ID string", index)
+		}
+	}
+	// 不截断、不去重、不移除附件；文件格式、大小、引用权限和租户灰度由服务端统一校验。
+	return nil
 }
 
 func (a *App) runContractSubmit(ctx context.Context, args []string) error {
@@ -750,6 +799,11 @@ func (a *App) runContractEnum(ctx context.Context, args []string) error {
 	}
 }
 
+/*
+runContractUploadFile 上传合同文件并检查业务结果，避免 HTTP 200 的拒绝被视为成功。
+入参 a（*App）为 CLI 运行上下文，ctx（context.Context）为请求上下文，args（[]string）为命令参数。
+返回 error 表示参数、上传或业务响应失败；成功返回 nil，服务端响应仍按所选格式输出。
+*/
 func (a *App) runContractUploadFile(ctx context.Context, args []string) error {
 	parsed, err := parseArgs(args, structuredValueFlags("--file", "--file-type", "--file-name"), commonBoolFlags())
 	if err != nil {
@@ -813,7 +867,8 @@ func (a *App) runContractUploadFile(ctx context.Context, args []string) error {
 		return err
 	}
 	a.logger.Info("contract upload-file command completed", "profile", requestContext.Profile.Name, "identity", requestContext.Identity, "file_name", fileName, "file_type", fileType)
-	return a.renderOpenPlatformResponse(options, response)
+	// 保留文件校验的具体原因，同时沿用合同命令的业务失败退出规则。
+	return a.renderCheckedContractResponse("contract upload-file", options, response)
 }
 
 func validateContractUploadFile(path string) (os.FileInfo, error) {

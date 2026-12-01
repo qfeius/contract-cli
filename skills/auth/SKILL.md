@@ -10,10 +10,10 @@ description: "contract-cli 登录与身份切换技能：初始化 profile、通
 
 ## 环境与构建能力
 
-- 正式源码及其构建仅内置 `prod`，默认 profile 名为 `contract`；业务与 Resource 固定为 `https://open.qfei.cn`，账号服务固定为 `https://myaccount.qfei.cn`。先运行 `contract-cli version` 和 `contract-cli config add --help` 核对实际可执行程序，不能仅凭 profile 名或环境标签判断目标。
-- 服务地址必须使用 HTTPS；Resource 与生产业务根地址匹配，授权端点与生产账号服务同源。不同目标地址的 Token 或 App Secret 不迁移、不复用；同名 profile 的关键地址变化后必须重新授权，不直接改配置保留旧凭证。
-- 旧非生产 profile、Device 快照及手动配置的非生产地址均不支持。用户要求非生产环境时说明当前正式版不支持，不自动改用 prod，不擅自改写旧配置或复用旧凭据。
-- 生产任务后续命令保持同一配置目录、profile 和身份，不自动切换目标。所有示例中的 `<profile>` 都替换为本任务选定的生产 profile 名称，例如 `contract`。
+- 当前源码及其构建支持 `prod`、`dev`、`test`、`blue`，默认环境为 `prod`，默认 profile 名为 `contract`。先运行 `contract-cli version` 和 `contract-cli config add --help` 核对实际可执行程序，不能仅凭 profile 名或环境标签判断目标。
+- 服务地址必须使用 HTTPS；Resource 与所选环境的业务根地址匹配，授权端点与对应账号服务同源。不同目标地址的 Token 或 App Secret 不迁移、不复用；同名 profile 的关键地址变化后必须重新授权，不直接改配置保留旧凭证。
+- 用户明确要求非生产环境时，按目标环境使用独立 profile，不自动改用 prod。旧 profile 和 Device 快照仅在环境端点与凭据绑定均匹配时复用；未知环境或混用端点仍被拒绝。
+- 后续命令保持同一配置目录、环境、profile 和身份，不自动切换目标。所有示例中的 `<profile>` 都替换为本任务选定的 profile，例如 `contract`、`contract-dev`、`contract-test` 或 `contract-blue`。
 - Skill 更新后必须完全退出并新建任务。已有任务不会热加载新 Skill，因此不能用旧任务验证升级后的规则。
 
 ## 适用范围
@@ -43,15 +43,25 @@ description: "contract-cli 登录与身份切换技能：初始化 profile、通
 
 ## 配置初始化
 
-首次使用前，确认用户目标是生产环境，再初始化 profile：
+首次使用前，确认用户目标环境，再初始化对应 profile：
 
 ```bash
 contract-cli config add --env prod --name contract
+contract-cli config add --env dev --name contract-dev
+contract-cli config add --env test --name contract-test
+contract-cli config add --env blue --name contract-blue
 ```
 
-显式地址参数仅用于兼容已有生产配置：`--open-platform-base-url` 只接受生产业务根地址 `https://open.qfei.cn`；`--authorization-server-metadata-url` 只接受生产账号服务 `https://myaccount.qfei.cn` 同源的 HTTPS 元数据地址；`--resource-metadata-url` 也必须与生产业务服务同源。不能通过这些参数、旧配置或构建标签启用非生产环境。
+| 环境 | 业务与 Resource | 账号服务 |
+| --- | --- | --- |
+| prod | `https://open.qfei.cn` | `https://myaccount.qfei.cn` |
+| dev | `https://dev-open.qtech.cn` | `https://dev-myaccount.qtech.cn` |
+| test | `https://test-open.qtech.cn` | `https://test-myaccount.qtech.cn` |
+| blue | `https://open-b.qfei.cn` | `https://myaccount-b.qfei.cn` |
 
-profile 名可自定，授权和业务调用始终显式使用选定的同一生产 profile。用户明确要求修复旧配置并使用生产环境时，重新初始化选定 profile，再完成生产授权；不能迁移或复用原非生产凭据，也不处理其他 profile。
+显式地址参数必须匹配所选环境：`--open-platform-base-url` 只接受表内对应业务根地址；`--authorization-server-metadata-url` 只接受对应账号服务同源的 HTTPS 元数据地址；`--resource-metadata-url` 也必须与对应业务服务同源。四环境均内置，无需额外构建标签。
+
+profile 名可自定，授权和业务调用始终显式使用选定的同一 profile。同名 profile 跨环境重新初始化会清理旧认证，随后在目标环境重新授权，不影响其他 profile。
 
 user 身份支持 Device Grant 与浏览器 OAuth 授权码登录；app 身份按本地安全配置方式登录。WorkBuddy 执行时须保持同一 CODEBUDDY_SESSION_ID 和选定配置目录；Device 授权的展示、等待确认及错误处理规则不变。安装包不自动创建 profile，也不携带其他机器的登录态。
 

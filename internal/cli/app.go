@@ -816,25 +816,27 @@ func (a *App) providerFor(identity config.IdentityKind) authProvider {
 	}
 }
 
+/*
+resolveEnvironment 从固定环境地址生成配置预设，四个环境共用 OAuth 协议及客户端参数。
+入参 name（string）为 prod/dev/test/blue 环境名；返回 environmentPreset 为配置默认值，error 为不支持的环境错误。
+*/
 func resolveEnvironment(name string) (environmentPreset, error) {
-	switch name {
-	case productionEnvironment:
-		return environmentPreset{
-			OpenPlatformBaseURL:            "https://open.qfei.cn",
-			AppTokenEndpoint:               "https://open.qfei.cn/open-apis/auth/v3/tenant_access_token/internal",
-			ProtectedResourceMetadataURL:   "",
-			AuthorizationServerMetadataURL: "https://myaccount.qfei.cn/.well-known/oauth-authorization-server/contract",
-			Resource:                       "https://open.qfei.cn",
-			RedirectURL:                    "http://127.0.0.1:8000/callback",
-			Scopes:                         []string{"cli:tools", "cli:resources"},
-			BusinessType:                   "contract",
-			ClientName:                     "contract-cli",
-			DeviceClientID:                 "zscli_892efdadc11a3f53",
-			DeviceScope:                    "contract:full contract-review:full",
-		}, nil
-	default:
-		return environmentPreset{}, fmt.Errorf("unsupported environment %q; supported environments: prod", name)
+	openOrigin, accountOrigin, supported := profileOrigins(config.Profile{Environment: name})
+	if !supported {
+		return environmentPreset{}, fmt.Errorf("unsupported environment %q; supported environments: prod, dev, test, blue", name)
 	}
+	return environmentPreset{
+		OpenPlatformBaseURL:            openOrigin,
+		AppTokenEndpoint:               openOrigin + "/open-apis/auth/v3/tenant_access_token/internal",
+		AuthorizationServerMetadataURL: accountOrigin + "/.well-known/oauth-authorization-server/contract",
+		Resource:                       openOrigin,
+		RedirectURL:                    "http://127.0.0.1:8000/callback",
+		Scopes:                         []string{"cli:tools", "cli:resources"},
+		BusinessType:                   "contract",
+		ClientName:                     "contract-cli",
+		DeviceClientID:                 "zscli_892efdadc11a3f53",
+		DeviceScope:                    "contract:full contract-review:full",
+	}, nil
 }
 
 func defaultIdentity(profile config.Profile) config.IdentityKind {

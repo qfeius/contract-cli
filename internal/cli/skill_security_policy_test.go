@@ -19,7 +19,7 @@ func TestContractSkillsEnforceCredentialAndInvocationBoundaries(t *testing.T) {
 	for _, required := range []string{
 		"禁止无边界接口枚举与批量调用",
 		"具体业务目标",
-		"仅支持 `prod`",
+		"支持 `prod`、`dev`、`test`、`blue`",
 		"用户明确要求非生产环境时",
 		"不自动改用 prod",
 		"不同目标地址的凭证不迁移、不复用",
@@ -53,7 +53,7 @@ func TestContractSkillsEnforceCredentialAndInvocationBoundaries(t *testing.T) {
 
 	for _, required := range []string{
 		"不得主动询问或接收原始凭证",
-		"仅内置 `prod`",
+		"支持 `prod`、`dev`、`test`、`blue`",
 		"默认 profile 名为 `contract`",
 		"关键地址变化后必须重新授权",
 		"不同目标地址的 Token 或 App Secret 不迁移、不复用",
@@ -72,17 +72,19 @@ func TestContractSkillsEnforceCredentialAndInvocationBoundaries(t *testing.T) {
 	}
 
 	for _, forbidden := range []string{
-		"使用环境（dev、test 或 prod）",
-		"contract-dev",
-		"--env dev",
-		"--env blue",
-		"--env test",
-		"contract-test",
-		"prod/test",
+		"仅支持 `prod`",
+		"仅内置 `prod`",
+		"非生产地址均不支持",
+		"默认启用 `blue`",
 		"联调构建支持",
 	} {
 		if strings.Contains(shared, forbidden) || strings.Contains(auth, forbidden) {
 			t.Fatalf("skills contain unsupported environment guidance %q", forbidden)
+		}
+	}
+	for _, environment := range []string{"dev", "test", "blue"} {
+		if !strings.Contains(auth, "contract-cli config add --env "+environment+" --name contract-"+environment) {
+			t.Fatalf("auth skill missing environment setup %q", environment)
 		}
 	}
 }

@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-- 正式源码及其构建仅支持 `prod`，业务与账号服务固定为 `https://open.qfei.cn`、`https://myaccount.qfei.cn`；旧非生产 profile、Device 快照及非生产地址均被拒绝。关键地址变化后重新授权，不迁移旧凭据；用户要求非生产环境时说明当前正式版不支持，不自动改用 prod。首次生产配置：`contract-cli config add --env prod --name contract`
+- 当前源码及其构建支持 `prod`、`dev`、`test`、`blue`，默认 `prod`。各环境使用自己的业务和账号服务地址；同名 profile 切换环境或关键地址变化后清理旧认证并重新授权，不迁移旧凭据，不自动改用 prod。首次生产配置：`contract-cli config add --env prod --name contract`；其他环境建议使用 `contract-dev` / `contract-test` / `contract-blue` 独立 profile。
 - `contract get`、`contract search`、`contract create`、`contract sync-user-groups`、`contract text`、`contract category list`、`contract template list`、`contract template get`、`contract template instantiate`、`contract upload-file`、`contract download-file`、`contract approval get`、`mdm vendor list`、`mdm vendor get`、`mdm legal list`、`mdm legal get`、`mdm fields list` 是当前同时支持 `user` 与 `app` 的结构化业务命令
 - `rule *`（包括 `approval-matrix` 别名）支持 `--as user` / `--as app`；user 当前限 contract 产品且需要合同规则管理权限。
 - `contract search-v2`、`contract field update`、`contract sign switch-to-paper`、`contract sign-url get`、`contract form attribute list`、`contract authorization grant`、`contract esign *`、`contract submit/resubmit/patch/delete/print-file`、`contract share get/batch-create`、`contract cooperation link/record/search/file`、`contract approval start`、`payment *`、`mdm vendor create/update/list-all/query-by-cert`、`mdm legal get --code/create/update`、`mdm fixed-exchange-rate get/update`、`mdm file download`、`event outbound-ip list` 当前仅支持 `--as app`
@@ -199,15 +199,18 @@ contract-cli rule table import plan --profile contract --as app --product-id con
 
 ```bash
 contract-cli config add --env prod --name contract
+contract-cli config add --env dev --name contract-dev
+contract-cli config add --env test --name contract-test
+contract-cli config add --env blue --name contract-blue
 ```
 
 支持参数：
 
-- `--env`：环境预设，仅支持 `prod`，默认 `prod`
+- `--env`：环境预设，支持 `prod` / `dev` / `test` / `blue`，默认 `prod`
 - `--name`：profile 名称，默认 `contract`
-- `--open-platform-base-url`：显式设置业务基址，仅接受生产根地址 `https://open.qfei.cn`，同时设置 Resource 与 app token 地址
-- `--authorization-server-metadata-url`：显式设置授权元数据地址，仅接受 `https://myaccount.qfei.cn` 同源的 HTTPS 地址，发现的授权端点也必须与其同源
-- `--resource-metadata-url`：覆盖 protected resource metadata 地址，仅接受生产业务服务同源的 HTTPS 地址
+- `--open-platform-base-url`：显式设置业务基址，必须匹配 `--env` 所选环境的业务根地址，同时设置 Resource 与 app token 地址
+- `--authorization-server-metadata-url`：显式设置授权元数据地址，必须与所选环境的账号服务同源，发现的授权端点也必须与其同源
+- `--resource-metadata-url`：覆盖 protected resource metadata 地址，必须与所选环境的业务服务同源
 - `--redirect-url`：覆盖 OAuth callback 地址
 - `--scope`：覆盖默认 scope 列表
 - `--output json`：返回安全配置摘要 `profile/environment/default_identity/resource/authentication_reset`，不包含凭据
@@ -756,12 +759,21 @@ contract-cli contract text <contract-id> --profile contract --as app --user-id-t
 contract-cli contract create --profile contract --input-file create.json
 contract-cli contract create --profile contract --data '{"title":"demo"}'
 contract-cli contract create --profile contract --as app --data '{"contract_name":"demo","create_user_id":"ou_xxx"}'
+contract-cli contract create --profile contract --as user --input-file create.json --text-file-id file_main --contract-cause-file-id-list '["file_scope","file_quote"]'
 ```
 
 支持参数：
 
 - `--input-file`
 - `--data`
+- `--text-file-id <id>`：主合同的平台文件 ID，覆盖 JSON body 的 `text_file_id`
+- `--contract-cause-file-id-list '<json-array>'`：标准合同附件的平台文件 ID 数组，覆盖 JSON body 的 `contract_cause_file_id_list`；传 `[]` 可显式清空本次附件列表
+
+主合同和标准合同附件在同一次创建请求中提交；也可直接在 `--data` / `--input-file` 中提供 `text_file_id` 和 `contract_cause_file_id_list`。其他合同信息仍通过 JSON 请求体传入。附件列表省略或为 `[]` 时兼容仅主合同创建。
+
+CLI 在请求前校验附件列表必须由非空字符串 ID 组成，且最多 30 份。附件支持 PDF、DOC、DOCX、XLSX、XLS，单份不超过 200 MB；格式、大小、文件引用、写入权限及租户灰度由服务端统一校验。服务端业务失败会保留响应并使命令以错误退出，不会移除附件后重新创建。
+
+`contract_cause_file_id_list` 对应标准「合同附件」，`attachment_file_id_list` 对应「其他附件」。申请草稿和直接协商均使用同一附件列表，归属表单和首轮协商展示由服务端完成。上传后的字段提取仅属于开放平台 API 范围，CLI 创建不会自动提取。
 
 身份规则：
 

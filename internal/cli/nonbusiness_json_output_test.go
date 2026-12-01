@@ -144,9 +144,13 @@ func TestNonBusinessExplicitJSONConfigAdd(t *testing.T) {
 	}
 }
 
+/*
+TestNonBusinessExplicitJSONRejectsUnsupportedPresets 验证未知环境的 JSON 错误输出且不修改已有配置。
+入参 t（*testing.T）为测试上下文；无返回值，覆盖新增配置及覆盖已有配置两种场景。
+*/
 func TestNonBusinessExplicitJSONRejectsUnsupportedPresets(t *testing.T) {
 	t.Parallel()
-	for _, environment := range []string{"dev", "blue"} {
+	for _, environment := range []string{"qa", "staging"} {
 		for _, profile := range []string{"contract", "blocked"} {
 			t.Run(environment+"/"+profile, func(t *testing.T) {
 				t.Parallel()
@@ -252,10 +256,14 @@ func TestNonBusinessExplicitJSONAuthResults(t *testing.T) {
 	}
 }
 
+/*
+TestNonBusinessExplicitJSONErrorsKeepStdoutEmpty 验证未知环境或身份的 JSON 错误不污染标准输出。
+入参 t（*testing.T）为测试上下文；无返回值，断言参数错误在本地返回且不暴露凭据。
+*/
 func TestNonBusinessExplicitJSONErrorsKeepStdoutEmpty(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{
-		{"config", "add", "--env", "dev"},
+		{"config", "add", "--env", "staging"},
 		{"auth", "login", "--as", "invalid"},
 		{"auth", "status", "--as", "invalid"},
 		{"auth", "logout", "--as", "invalid"},

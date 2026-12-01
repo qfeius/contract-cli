@@ -20,16 +20,27 @@ const (
 	productionOpenPlatformOrigin = "https://open.qfei.cn"
 )
 
-// profileOrigins fixes the release trust anchors to production.
+/*
+profileOrigins 返回所选环境的固定业务与账号地址，供配置发现和凭据校验共用。
+入参 profile（config.Profile）为待使用的配置；返回两个 HTTPS origin（string）及环境是否受支持（bool）。
+*/
 func profileOrigins(profile config.Profile) (string, string, bool) {
-	if strings.TrimSpace(profile.Environment) != productionEnvironment {
+	switch strings.TrimSpace(profile.Environment) {
+	case productionEnvironment:
+		return productionOpenPlatformOrigin, productionAccountOrigin, true
+	case "dev":
+		return "https://dev-open.qtech.cn", "https://dev-myaccount.qtech.cn", true
+	case "test":
+		return "https://test-open.qtech.cn", "https://test-myaccount.qtech.cn", true
+	case "blue":
+		return "https://open-b.qfei.cn", "https://myaccount-b.qfei.cn", true
+	default:
 		return "", "", false
 	}
-	return productionOpenPlatformOrigin, productionAccountOrigin, true
 }
 
 /*
-validateProductionProfile 校验资源及认证端点均属于固定生产环境。
+validateProductionProfile 按 profile 所选环境校验资源及认证端点，保留现有校验入口。
 入参 profile（config.Profile）为配置；返回 error 表示环境或端点不合法。
 */
 func validateProductionProfile(profile config.Profile) error {
@@ -140,13 +151,15 @@ productionProfileError 返回环境配置不合法的统一错误，提示重新
 */
 func productionProfileError(profileName string) error {
 	return fmt.Errorf(
-		"profile %q has unsupported or mismatched environment endpoints; re-run `contract-cli config add --env prod --name %q` and authorize again",
+		"profile %q has unsupported or mismatched environment endpoints; re-run `contract-cli config add --env <prod|dev|test|blue> --name %q` for the intended environment and authorize again",
 		profileName, profileName,
 	)
 }
 
-// withProductionNetworkGuard blocks known non-production hosts and cross-origin redirects.
-// Download/upload clients retain their existing, separate signed-URL policies.
+/*
+withProductionNetworkGuard 允许已支持环境的请求，并阻止认证或业务请求跨源重定向。
+入参 client（*http.Client）为原 HTTP 客户端，logger（*slog.Logger）为日志；返回 *http.Client 为带同源重定向检查的副本。
+*/
 func withProductionNetworkGuard(client *http.Client, logger *slog.Logger) *http.Client {
 	guarded := *client
 	logger.Debug("configure same-origin network guard")
@@ -177,14 +190,14 @@ type productionGuardTransport struct {
 	logger *slog.Logger
 }
 
+/*
+RoundTrip 发送已由 profile 校验的环境请求并记录传输失败。
+入参 request（*http.Request）为请求；返回 *http.Response 和 error 为底层传输结果。
+*/
 func (transport productionGuardTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	host := strings.ToLower(strings.TrimSuffix(request.URL.Hostname(), "."))
+	// 具体端点由 profileOrigins 和配置校验限定；不再按域名一律屏蔽非生产环境。
 	transport.logger.Debug("production network request", "method", request.Method, "host", host)
-	switch host {
-	case "test-open.qtech.cn", "test-myaccount.qtech.cn", "dev-open.qtech.cn", "dev-myaccount.qtech.cn", "open-b.qfei.cn", "myaccount-b.qfei.cn":
-		transport.logger.Error("production build blocked non-production network request", "method", request.Method, "host", host)
-		return nil, fmt.Errorf("production build blocks non-production host %q", host)
-	}
 	response, err := transport.next.RoundTrip(request)
 	if err != nil {
 		transport.logger.Error("production network request failed", "method", request.Method, "host", host)
