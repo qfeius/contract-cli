@@ -108,16 +108,13 @@ contract-cli --version
 
 ### 2. 初始化本地 profile
 
-当前源码及其构建支持 `prod`、`dev`、`test`、`blue`，默认环境仍为 `prod`，默认 profile 为 `contract`。通过 `config add --env` 选择环境，通过后续命令的 `--profile` 选择对应配置；环境预设同时确定业务、Resource 和账号服务地址。
+当前正式源码及其构建仅支持 `prod`，默认 profile 为 `contract`。业务与 Resource 固定为 `https://open.qfei.cn`，账号服务固定为 `https://myaccount.qfei.cn`；profile 名可自定，但不能改变环境限制。旧的非生产 profile、Device 快照及非生产地址都会被拒绝，不能通过手动改配置或构建标签启用其他环境。用户要求非生产环境时，应说明当前正式版不支持，不自动改用 prod。
 
 | 预设 | 业务与 Resource 地址 | 账号地址 |
 | --- | --- | --- |
 | prod | `https://open.qfei.cn` | `https://myaccount.qfei.cn` |
-| dev | `https://dev-open.qtech.cn` | `https://dev-myaccount.qtech.cn` |
-| test | `https://test-open.qtech.cn` | `https://test-myaccount.qtech.cn` |
-| blue | `https://open-b.qfei.cn` | `https://myaccount-b.qfei.cn` |
 
-若需验证 npm 包构建流程，可生成独立的本地预发布包；版本中的 `-test` 只是包标记，运行环境仍由 `--env` 和 profile 决定，也不发布到 npm。将下方版本占位替换为本次预发布版本：
+若需验证 npm 包构建流程，可生成独立的本地预发布包；版本中的 `-test` 只是包标记，当前源码生成的包仍仅支持 prod，也不发布到 npm。将下方版本占位替换为本次预发布版本：
 
 ```bash
 VERSION='X.Y.Z-test.<修订号>' bash scripts/build-test-package.sh
@@ -125,25 +122,22 @@ VERSION='X.Y.Z-test.<修订号>' bash scripts/build-test-package.sh
 
 已安装版本的能力可能不同，请通过实际可执行程序的 `config add --help` 核对。审批矩阵的 user/app 双身份和规则 OpenAPI 命令保持不变；真实环境验证仍需对应后端及网关配置，见 [双身份接入说明](docs/approval-matrix-user-app-auth.md)。不要在对话中发送 Token 或 App Secret。
 
-首次使用前，在本机初始化目标环境的 profile。本文多数命令使用生产 `contract` 作为默认示例；所有后续命令必须替换为本任务实际选定的 profile，并保持相同的配置目录、环境和身份。建议不同环境使用独立名称：
+首次使用前，需要在本机初始化一个生产 profile。本文多数命令使用 `contract` 作为示例；所有后续命令必须替换为本任务实际选定的生产 profile，并保持相同的配置目录和身份。
 
 ```text
 contract-cli config add --env prod --name contract
-contract-cli config add --env dev --name contract-dev
-contract-cli config add --env test --name contract-test
-contract-cli config add --env blue --name contract-blue
 contract-cli auth status --profile contract --as user
 ```
 
-显式地址参数必须匹配 `--env` 所选预设：`--open-platform-base-url` 接受对应业务根地址，`--authorization-server-metadata-url` 接受对应账号服务同源的 HTTPS 元数据地址。不同环境的端点、Token 和 Device 快照不能混用；同名 profile 切换环境或关键地址变化后必须重新授权，旧 user/app Token、App Secret 和 Device 状态会被清理，其他 profile 不受影响。
+保留显式地址参数以兼容已有生产脚本：`--open-platform-base-url` 仅接受生产业务根地址，`--authorization-server-metadata-url` 仅接受生产账号服务同源的 HTTPS 元数据地址，不能用它们切换到其他环境。关键地址变化后必须重新授权，不迁移旧凭据；修复旧配置时只处理选定 profile，其他 profile 不受影响。
 
 | 参数 | 含义 | 示例值 |
 | --- | --- | --- |
-| `--env` | 环境预设，支持 `prod` / `dev` / `test` / `blue`，默认 `prod` | `test` |
+| `--env` | 环境预设，仅支持 `prod` | `prod` |
 | `--name` | 本机 profile 名称 | `contract` |
 | `--profile` | 后续命令指定使用的 profile | `contract` |
-| `--open-platform-base-url` | 显式业务地址，须匹配所选环境的业务根地址 | `https://test-open.qtech.cn` |
-| `--authorization-server-metadata-url` | 显式授权元数据地址，须与所选环境的账号服务同源 | `https://test-myaccount.qtech.cn/.well-known/oauth-authorization-server/contract` |
+| `--open-platform-base-url` | 显式业务地址，仅接受生产根地址 | `https://open.qfei.cn` |
+| `--authorization-server-metadata-url` | 显式授权元数据地址，仅接受生产账号服务同源 HTTPS 地址 | `https://myaccount.qfei.cn/.well-known/oauth-authorization-server/contract` |
 
 ### 3. 完成授权
 
