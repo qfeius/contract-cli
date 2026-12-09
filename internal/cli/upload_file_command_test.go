@@ -201,6 +201,59 @@ func TestContractUploadFileCommandUploadsAsUser(t *testing.T) {
 	}
 }
 
+/*
+TestContractUploadFileBusinessFailureReturnsNonzero 验证 HTTP 200 上传业务失败不会被脚本当成成功。
+入参 t（*testing.T）为测试上下文；无返回值，覆盖 user/app 身份及 JSON/raw 输出并保留服务端原因。
+*/
+func TestContractUploadFileBusinessFailureReturnsNonzero(t *testing.T) {
+	t.Parallel()
+	for _, identity := range []string{"user", "app"} {
+		for _, raw := range []bool{false, true} {
+			t.Run(identity+map[bool]string{false: "/json", true: "/raw"}[raw], func(t *testing.T) {
+				t.Parallel()
+				dir := t.TempDir()
+				uploadPath := filepath.Join(dir, "invalid.png")
+				if err := os.WriteFile(uploadPath, []byte("upload fixture"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				store := config.NewStore(dir)
+				if err := store.UpsertProfile(uploadProfile(config.IdentityUser), true); err != nil {
+					t.Fatal(err)
+				}
+				stdout, stderr := &bytes.Buffer{}, &bytes.Buffer{}
+				// 复现 dev 实测响应：HTTP 成功但业务拒绝，输出应保留原因且只能发送一次上传。
+				body := `{"code":111307,"data":null,"msg":"文件内容损坏或格式不支持","success":false}`
+				calls := 0
+				app := cli.New(cli.Options{
+					Store: store, Stdout: stdout, Stderr: stderr,
+					HTTPClient: &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+						calls++
+						assertUploadMultipart(t, req, "invalid.png", "cause", "upload fixture")
+						return jsonResponse(body), nil
+					})},
+				})
+				args := []string{"contract", "upload-file", "--profile", "contract", "--as", identity,
+					"--file", uploadPath, "--file-type", "cause", "--output", "json"}
+				if raw {
+					args = append(args, "--raw")
+				}
+				if code := app.Execute(context.Background(), args); code != 1 {
+					t.Fatalf("business failure exit = %d, want 1; stdout = %s", code, stdout)
+				}
+				if calls != 1 {
+					t.Fatalf("upload sent %d requests, want 1", calls)
+				}
+				if !strings.Contains(stdout.String(), "111307") || !strings.Contains(stdout.String(), "文件内容损坏或格式不支持") {
+					t.Fatalf("business failure details were lost: %s", stdout)
+				}
+				if raw && stdout.String() != body {
+					t.Fatalf("raw response changed: %s", stdout)
+				}
+			})
+		}
+	}
+}
+
 func TestContractUploadFileCommandValidationErrors(t *testing.T) {
 	t.Parallel()
 

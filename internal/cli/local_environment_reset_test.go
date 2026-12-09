@@ -45,20 +45,35 @@ func TestDeviceCredentialStoreUnavailableWithoutSessionOrDesktopEvidence(t *test
 	}
 }
 
+/*
+TestLocalConfigEndpointChangeResetsOnlySelectedProfile 验证四环境互相切换时仅重置选定配置的认证。
+入参 t（*testing.T）为测试上下文；无返回值，覆盖同名清理与独立 profile 隔离。
+*/
 func TestLocalConfigEndpointChangeResetsOnlySelectedProfile(t *testing.T) {
-	for _, sameName := range []bool{false, true} {
-		source, target := validTestProfile(), validProductionProfile()
-		source.Environment, target.Environment = "prod", "prod"
-		target.Name = "contract-other"
-		if sameName {
-			target.Name = source.Name
+	for _, sourceTarget := range supportedEnvironmentTargets {
+		for _, destination := range supportedEnvironmentTargets {
+			if sourceTarget.name == destination.name {
+				continue
+			}
+			for _, sameName := range []bool{false, true} {
+				source := supportedEnvironmentTestProfile(t, sourceTarget.name)
+				target := supportedEnvironmentTestProfile(t, destination.name)
+				target.Name = "contract-other"
+				if sameName {
+					target.Name = source.Name
+				}
+				t.Run(sourceTarget.name+"/"+destination.name+"/"+target.Name, func(t *testing.T) {
+					checkLocalConfigEndpointChange(t, source, target, sameName)
+				})
+			}
 		}
-		t.Run(source.OpenPlatformBaseURL+"/"+target.Name, func(t *testing.T) {
-			checkLocalConfigEndpointChange(t, source, target, sameName)
-		})
 	}
 }
 
+/*
+checkLocalConfigEndpointChange 配置目标环境并验证 Token、App Secret、Device 快照按配置名隔离。
+入参 t（*testing.T）为测试上下文，source/target（config.Profile）为原配置与目标配置，sameName（bool）表示是否覆盖同名配置；无返回值。
+*/
 func checkLocalConfigEndpointChange(t *testing.T, source, target config.Profile, sameName bool) {
 	t.Helper()
 	app := localEnvironmentResetApp(t)
@@ -95,13 +110,13 @@ func checkLocalConfigEndpointChange(t *testing.T, source, target config.Profile,
 		}
 		return productionResponse(http.StatusOK, string(metadata)), nil
 	})}, app.logger)
-	if err := app.Run(context.Background(), []string{"config", "add", "--env", "prod", "--name", target.Name,
+	if err := app.Run(context.Background(), []string{"config", "add", "--env", target.Environment, "--name", target.Name,
 		"--open-platform-base-url", target.OpenPlatformBaseURL,
 		"--authorization-server-metadata-url", target.AuthorizationServerMetadataURL}); err != nil {
 		t.Fatal(err)
 	}
 	configured, err := app.store.GetProfile(target.Name)
-	if err != nil || configured.Environment != "prod" || configured.OpenPlatformBaseURL != target.OpenPlatformBaseURL ||
+	if err != nil || configured.Environment != target.Environment || configured.OpenPlatformBaseURL != target.OpenPlatformBaseURL ||
 		configured.Resource != target.Resource || configured.Identities.User.Token != nil || configured.Identities.App.AppID != "" {
 		t.Fatalf("changed profile has wrong endpoints or retained identity: err=%v", err)
 	}

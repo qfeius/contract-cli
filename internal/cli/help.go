@@ -196,7 +196,7 @@ func renderHelpFlags(writer io.Writer, flags []helpFlag) error {
 }
 
 /*
-helpRegistry 构造本地命令帮助，环境入口始终只展示 prod。
+helpRegistry 构造本地命令帮助，环境入口与四个内置预设一致。
 无入参；返回 map[string]helpTopic 为命令路径到帮助主题的映射。
 */
 func helpRegistry() map[string]helpTopic {
@@ -346,7 +346,7 @@ func addEnvironmentHelp(registry map[string]helpTopic) {
 }
 
 /*
-addConfigHelp 注册 profile 配置命令帮助，只展示当前可用的 prod 预设。
+addConfigHelp 注册 profile 配置命令帮助，展示四个内置环境并保留 prod 默认值。
 入参 registry（map[string]helpTopic）为帮助主题表；无返回值。
 */
 func addConfigHelp(registry map[string]helpTopic) {
@@ -362,10 +362,10 @@ func addConfigHelp(registry map[string]helpTopic) {
 		Summary: "初始化或更新 profile，并写入开放平台、user OAuth 和 app token endpoint 配置。",
 		Usage:   []string{"contract-cli config add [flags]"},
 		Flags: []helpFlag{
-			{"--env <prod>", "环境预设；仅支持 prod，默认 prod"},
+			{"--env <prod|dev|test|blue>", "环境预设；支持 prod、dev、test、blue，默认 prod"},
 			{"--name <profile>", "profile 名称，默认 contract"},
-			{"--open-platform-base-url <url>", "显式指定业务基址，仅接受生产根地址 https://open.qfei.cn"},
-			{"--authorization-server-metadata-url <url>", "显式指定授权元数据地址，仅接受 https://myaccount.qfei.cn 同源地址"},
+			{"--open-platform-base-url <url>", "显式指定业务基址，必须匹配 --env 所选环境的业务根地址"},
+			{"--authorization-server-metadata-url <url>", "显式指定授权元数据地址，必须与 --env 所选环境的账号服务同源"},
 			{"--resource-metadata-url <url>", "覆盖 protected resource metadata 地址"},
 			{"--redirect-url <url>", "覆盖 OAuth callback 地址"},
 			{"--scope <scopes>", "覆盖默认 OAuth scopes，多个 scope 用空格分隔"},
@@ -373,10 +373,18 @@ func addConfigHelp(registry map[string]helpTopic) {
 		},
 		Examples: []string{
 			"contract-cli config add --env prod --name contract",
+			"contract-cli config add --env dev --name contract-dev",
+			"contract-cli config add --env test --name contract-test",
+			"contract-cli config add --env blue --name contract-blue",
 		},
+		Notes: []string{"后续授权和业务命令用 --profile 选择同一环境；同名 profile 切换环境或关键地址后必须重新授权。"},
 	}
 }
 
+/*
+addAuthHelp 注册个人和应用授权帮助，所有命令沿用用户选定环境的 profile。
+入参 registry（map[string]helpTopic）为帮助主题表；无返回值。
+*/
 func addAuthHelp(registry map[string]helpTopic) {
 	registry["auth"] = helpTopic{
 		Name:  "auth",
@@ -396,7 +404,7 @@ func addAuthHelp(registry map[string]helpTopic) {
 		Summary: "供连接器调度的 Device Grant 登录：输出授权链接并按间隔主动查询，不使用浏览器回调。",
 		Usage:   []string{"contract-cli auth device-login [flags]"},
 		Flags: []helpFlag{
-			{"--profile <name>", "固定使用选定的生产 profile"},
+			{"--profile <name>", "固定使用选定环境的 profile"},
 			{"--timeout <duration>", "最大等待时间，默认及上限为 5m"},
 			{"--restart", "仅在用户明确确认后替换旧 Device 会话"},
 		},
@@ -587,6 +595,10 @@ func addUpdateHelp(registry map[string]helpTopic) {
 	}
 }
 
+/*
+addContractHelp 注册合同命令帮助，包括主合同与标准合同附件同次创建的参数和约束。
+入参 registry（map[string]helpTopic）为待补充的命令帮助映射；无返回值，直接写入映射。
+*/
 func addContractHelp(registry map[string]helpTopic) {
 	registry["contract"] = helpTopic{
 		Name:  "contract",
@@ -774,17 +786,24 @@ func addContractHelp(registry map[string]helpTopic) {
 	}
 	registry["contract create"] = helpTopic{
 		Name:    "contract create",
-		Summary: "创建合同，请求体必须是 JSON object。",
+		Summary: "创建合同，可在同一次请求中提交主合同及标准合同附件；请求体必须是 JSON object。",
 		Usage:   []string{"contract-cli contract create --input-file <path>|--data <json> [flags]"},
-		Flags:   concatHelpFlags(openPlatformCommonFlags(), jsonBodyFlags()),
+		Flags: concatHelpFlags(openPlatformCommonFlags(), jsonBodyFlags(), []helpFlag{
+			{"--text-file-id <id>", "主合同的平台文件 ID；覆盖 JSON body 中的 text_file_id"},
+			{"--contract-cause-file-id-list <json>", "标准合同附件的平台文件 ID 数组，最多 30 份；覆盖同名 body 字段，[] 表示无附件"},
+		}),
 		Examples: []string{
 			"contract-cli contract create --profile contract --input-file create.json",
 			"contract-cli contract create --profile contract --as app --data '{\"title\":\"demo\",\"create_user_id\":\"ou_xxx\"}'",
+			"contract-cli contract create --profile contract --as user --input-file create.json --text-file-id file_main --contract-cause-file-id-list '[\"file_scope\",\"file_quote\"]'",
 		},
 		Notes: []string{
 			"user: /open-apis/contract/v1/mcp/contracts",
 			"app: /open-apis/contract/v1/contracts",
 			"app 创建合同时，请调用方自行在 JSON body 中提供 create_user_id。",
+			"附件也可通过 JSON body 的 contract_cause_file_id_list 传入；省略或 [] 均兼容仅主合同创建。",
+			"合同附件支持 PDF/DOC/DOCX/XLSX/XLS，单份不超过 200 MB；格式、大小、文件权限及租户灰度由服务端校验。",
+			"contract_cause_file_id_list 写入标准「合同附件」，attachment_file_id_list 仍为「其他附件」。字段提取仅在开放平台 API 范围内。",
 			"填写所属项目时，先用同一身份执行 contract project search，再把项目 ID 字符串写入 project_changes.add_project_ids。",
 		},
 	}

@@ -207,7 +207,7 @@ $
 | --- | --- | --- | --- | --- |
 | `text_file_id` | `string` | 条件必填 | 正文文件 id。 | `contract_status_code=0/30` 时通常必填；传 `template_instance_id` 时通常不再传。 |
 | `template_instance_id` | `string` | 条件必填 | 模板实例 id。 | 模板模式使用；`business_type_code=2/3` 时不允许填写。 |
-| `contract_cause_file_id_list` | `array<string>` | 可选 | 合同附件文件 id 列表。 | 只能传平台文件 id。 |
+| `contract_cause_file_id_list` | `array<string>` | 可选 | 标准「合同附件」文件 id 列表，与 `text_file_id` 同次提交。 | 平台文件 id，最多 30 份；省略或 `[]` 表示无附件。支持 PDF/DOC/DOCX/XLSX/XLS，单份不超过 200 MB；格式、大小、权限及租户灰度由服务端校验。可用 `--contract-cause-file-id-list '<json-array>'` 覆盖。 |
 | `attachment_file_id_list` | `array<string>` | 可选 | 其他附件文件 id 列表。 | 只能传平台文件 id。 |
 | `scan_file_id` | `string` | 可选 | 归档扫描件文件 id。 | 只能传平台文件 id。 |
 | `form` | `string` | 可选 | 合同表单。 | 类型是 JSON 字符串，不是对象。 |

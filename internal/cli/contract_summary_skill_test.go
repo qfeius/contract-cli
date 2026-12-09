@@ -11,6 +11,10 @@ import (
 	"cn.qfei/contract-cli/internal/config"
 )
 
+/*
+TestZhishuContractSummarySkillMatchesCurrentCLIContract 验证摘要 Skill 与当前四环境、个人身份及摘要命令契约一致。
+入参 t（*testing.T）为测试上下文；无返回值，断言已支持能力及调用边界。
+*/
 func TestZhishuContractSummarySkillMatchesCurrentCLIContract(t *testing.T) {
 	t.Parallel()
 
@@ -18,7 +22,7 @@ func TestZhishuContractSummarySkillMatchesCurrentCLIContract(t *testing.T) {
 	skill := readTextFile(t, filepath.Join(root, "SKILL.md"))
 	for _, required := range []string{
 		"CRITICAL — 开始前 MUST 先读取 [../contract-cli-shared/SKILL.md]",
-		"当前正式版仅支持生产环境",
+		"当前 CLI 支持 `prod`、`dev`、`test`、`blue`",
 		"不自动改用 prod",
 		"contract-cli contract summary query --profile <profile> --as user --contract-number",
 		"contract-cli contract summary query --profile <profile> --as user --contract-name",

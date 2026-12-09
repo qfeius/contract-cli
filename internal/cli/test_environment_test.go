@@ -40,11 +40,11 @@ func legacyNonProductionProfile(t *testing.T, environment, openOrigin, accountOr
 }
 
 /*
-TestConfigAddRejectsNonProductionBeforeHTTPRequest 验证非生产预设在配置发现前被拒绝且不落盘。
+TestConfigAddRejectsUnknownEnvironmentBeforeHTTPRequest 验证未知预设在配置发现前被拒绝且不落盘。
 入参 t（*testing.T）为测试上下文；返回值为空，失败时报告测试错误。
 */
-func TestConfigAddRejectsNonProductionBeforeHTTPRequest(t *testing.T) {
-	for _, environment := range []string{"test", "dev", "blue"} {
+func TestConfigAddRejectsUnknownEnvironmentBeforeHTTPRequest(t *testing.T) {
+	for _, environment := range []string{"qa", "staging", "custom"} {
 		t.Run(environment, func(t *testing.T) {
 			store := config.NewStore(t.TempDir())
 			requests := 0
@@ -154,7 +154,7 @@ func TestProductionAndUpdateHostsRemainAvailable(t *testing.T) {
 }
 
 /*
-TestConfigHelpShowsSupportedEnvironments 验证帮助仅展示 prod 预设。
+TestConfigHelpShowsSupportedEnvironments 验证帮助展示四个预设且默认环境仍为 prod。
 入参 t（*testing.T）为测试上下文；返回值为空，失败时报告测试错误。
 */
 func TestConfigHelpShowsSupportedEnvironments(t *testing.T) {
@@ -163,11 +163,8 @@ func TestConfigHelpShowsSupportedEnvironments(t *testing.T) {
 	if err := app.Run(context.Background(), []string{"config", "add", "--help"}); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(output.String(), "--env <prod>") ||
-		!strings.Contains(output.String(), "仅支持 prod，默认 prod") ||
-		strings.Contains(output.String(), "test") ||
-		strings.Contains(output.String(), "--env dev") ||
-		strings.Contains(output.String(), "--env blue") {
+	if !strings.Contains(output.String(), "--env <prod|dev|test|blue>") ||
+		!strings.Contains(output.String(), "支持 prod、dev、test、blue，默认 prod") {
 		t.Fatalf("unexpected environment help: %s", output.String())
 	}
 }
@@ -179,6 +176,8 @@ TestCrossTargetDeviceStateRejected 验证另一目标的快照或待授权端点
 func TestCrossTargetDeviceStateRejected(t *testing.T) {
 	blueProfile := legacyNonProductionProfile(t, "blue", "https://open-b.qfei.cn", "https://myaccount-b.qfei.cn")
 	blueProfile.Name = "contract"
+	// blue 地址不能借用 prod 标签恢复；合法 blue 快照由四环境正向测试覆盖。
+	blueProfile.Environment = "prod"
 	prodProfile := validProductionProfile()
 	tests := []struct {
 		name   string

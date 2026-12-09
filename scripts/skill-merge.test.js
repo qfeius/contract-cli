@@ -50,37 +50,41 @@ test('Device quick flow keeps the selected profile through authorization', () =>
   assert.ok(!flow.includes('config add --env prod'));
 });
 
-test('shared auth instructions limit the release to production without redirecting unsupported requests', () => {
+// 四环境均可由用户显式选择；授权和业务调用仍必须保持同一目标，不能因失败回退到 prod。
+test('shared auth instructions support four environments and preserve credential isolation', () => {
   const shared = read('contract-cli-shared');
   const auth = read('auth');
-  assert.ok(shared.includes('仅支持 `prod`'));
+  assert.ok(shared.includes('支持 `prod`、`dev`、`test`、`blue`'));
   assert.ok(shared.includes('所有业务 Skill 中的 `--profile contract` 示例'));
   assert.ok(shared.includes('不自动改用 prod'));
-  assert.ok(auth.includes('仅内置 `prod`'));
+  assert.ok(auth.includes('支持 `prod`、`dev`、`test`、`blue`'));
   assert.ok(auth.includes('关键地址变化后必须重新授权'));
   assert.ok(auth.includes('https://open.qfei.cn'));
   assert.ok(auth.includes('https://myaccount.qfei.cn'));
-  assert.doesNotMatch(auth, /--env test|contract-test|https:\/\/test-(open|myaccount)\.qtech\.cn/);
-  assert.doesNotMatch(shared, /--env test|contract-test/);
+  for (const environment of ['dev', 'test', 'blue']) {
+    assert.ok(auth.includes(`contract-cli config add --env ${environment} --name contract-${environment}`));
+  }
+  for (const origin of ['dev-open.qtech.cn', 'dev-myaccount.qtech.cn', 'test-open.qtech.cn', 'test-myaccount.qtech.cn', 'open-b.qfei.cn', 'myaccount-b.qfei.cn']) {
+    assert.ok(auth.includes(`https://${origin}`));
+  }
   assert.ok(!shared.includes('默认启用 `blue`'));
-  assert.ok(!shared.includes('contract-blue'));
-  assert.ok(!auth.includes('contract-blue'));
+  assert.doesNotMatch(shared + auth, /仅支持 `prod`|仅内置 `prod`/);
 });
 
-test('app authorization examples do not enable Blue configuration', () => {
+test('app authorization examples keep an explicit profile', () => {
   const flow = read('auth').split('### `app` 登录')[1].split('## 状态、退出与切换')[0];
   const commands = flow.split('\n').filter(line => line.startsWith('contract-cli auth '));
   assert.ok(commands.length >= 3);
   for (const command of commands) {
-    assert.doesNotMatch(command, /--env\s+blue|contract-blue/, command);
+    assert.match(command, /--profile\s+\S+/, command);
   }
 });
 
-test('Blue profile setup remains unsupported by the Skill bundle', () => {
+test('Blue profile setup is available through the auth Skill', () => {
   const shared = read('contract-cli-shared');
   const auth = read('auth');
-  assert.ok(!shared.includes('contract-cli config add --env blue'));
-  assert.ok(!auth.includes('contract-cli config add --env blue'));
+  assert.ok(shared.includes('支持 `prod`、`dev`、`test`、`blue`'));
+  assert.ok(auth.includes('contract-cli config add --env blue --name contract-blue'));
 });
 
 test('shared decisions reach every delivered business workflow', () => {
@@ -108,9 +112,10 @@ test('shared decisions route five business workflows without conflating read-onl
   assert.ok(app.includes('app 分享'));
 });
 
-test('five Skill release guidance stays production-only and describes gateway limits accurately', () => {
+test('business Skill guidance keeps the selected environment and describes gateway limits accurately', () => {
   const submitRuntime = fs.readFileSync(path.join(root, 'contract-submit/references/runtime.md'), 'utf8');
-  assert.match(submitRuntime, /仅支持生产环境/);
+  assert.match(submitRuntime, /支持 `prod`、`dev`、`test`、`blue`/);
+  assert.match(submitRuntime, /沿用用户选定环境/);
   assert.match(submitRuntime, /https:\/\/open\.qfei\.cn/);
   assert.doesNotMatch(submitRuntime, /https:\/\/(?:test-|dev-|open-b\.|myaccount-b\.)/);
   const processRuntime = fs.readFileSync(path.join(root, 'contract-process-person-replace/references/runtime.md'), 'utf8');
