@@ -50,6 +50,7 @@ contract-cli contract approval comment create <process-instance-id> --profile co
 contract-cli contract approval task list --profile contract --as user --task-type todo --page-size 20
 contract-cli contract approval task approve <task-instance-id> --profile contract --as user --comment "同意"
 contract-cli contract approval task reject <task-instance-id> --profile contract --as user --comment "条款风险未解决"
+contract-cli contract approval task reject <task-instance-id> --profile contract --as user --comment "条款风险未解决" --reject-return current
 contract-cli contract category list --profile contract --as app --lang zh-CN
 contract-cli contract template list --profile contract --as app --category-number CAT-1 --page-size 20 --user-id ou_xxx --user-id-type employee_id
 contract-cli contract template get tpl_123 --profile contract --as app --user-id ou_xxx --user-id-type employee_id
@@ -228,6 +229,7 @@ contract-cli contract approval comment create <process-instance-id> --profile co
 contract-cli contract approval task list --profile contract --as user --task-type todo --page-size 20
 contract-cli contract approval task approve <task-instance-id> --profile contract --as user --comment "同意" --file-id <file-id>
 contract-cli contract approval task reject <task-instance-id> --profile contract --as user --comment "条款风险未解决"
+contract-cli contract approval task reject <task-instance-id> --profile contract --as user --comment "条款风险未解决" --reject-return current
 ```
 
 完整字段、重试和附件规则：看 [approval-mcp-fields.md](approval-mcp-fields.md)。

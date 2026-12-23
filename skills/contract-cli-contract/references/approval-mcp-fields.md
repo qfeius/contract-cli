@@ -56,6 +56,7 @@ contract-cli contract approval task list --profile contract --as user --data '{"
 ## 任务通过与拒绝
 
 - approve 的 `--comment` 可选；reject 的 `--comment` 必填且不能为空白。
+- reject 支持可选 `--reject-return restart|current`，分别映射为请求体 `reject_return_code: 0`（流程重新执行）和 `reject_return_code: 1`（直接返回当前节点）；不传时不发送该字段，后端默认按 `0` 执行。仅当前审批节点开启驳回直送时支持 `current`，未开启时后端返回 `110507` 且不执行驳回，可确认后改用默认或 `--reject-return restart`。`approve` 不接受 `--reject-return`。
 - `--comment` 在日志中脱敏，发送给接口的审批意见保持完整。
 - `--file-id` 可重复，按 `file_ids: String[]` 传入；必须是正整数：使用当前用户通过 MCP 上传且 commit 后未超过 30 分钟的 `approveAttachment`；不支持直接复用已有审批附件、正文、普通附件或评论附件，需要重新按上述流程上传。
 - CLI 不暴露 `archive_number`。盖章和归档节点不支持该接口，返回 `110507`，应转到合同系统页面处理。
@@ -64,6 +65,7 @@ contract-cli contract approval task list --profile contract --as user --data '{"
 ```bash
 contract-cli contract approval task approve <task-instance-id> --profile contract --as user --comment "同意" --file-id <file-id>
 contract-cli contract approval task reject <task-instance-id> --profile contract --as user --comment "合同条款风险尚未解决"
+contract-cli contract approval task reject <task-instance-id> --profile contract --as user --comment "合同条款风险尚未解决" --reject-return current
 ```
 
 ## 新附件上传与复用

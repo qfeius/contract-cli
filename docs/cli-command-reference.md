@@ -1299,12 +1299,14 @@ contract-cli contract approval task approve <task-instance-id> --profile contrac
 
 ```bash
 contract-cli contract approval task reject <task-instance-id> --profile contract --as user --comment "条款风险未解决"
+contract-cli contract approval task reject <task-instance-id> --profile contract --as user --comment "条款风险未解决" --reject-return current
 ```
 
 两条任务处理命令共同约束：
 
 - 仅支持 `--as user`，走 `POST /open-apis/contract/v1/mcp/tasks/{task_instance_id}/approval`。
 - `--comment` 在 approve 时可选、reject 时必填且不能为空白；`--file-id` 可重复，按 `String[]` 传输，附件类型必须是 `approveAttachment`。
+- `--reject-return` 仅用于 `reject`（不可重复传入），支持 `restart`（`reject_return_code: 0`，流程重新执行）和 `current`（`reject_return_code: 1`，直接返回当前节点）；不传时不发送该字段，后端默认按 `0` 处理；若节点未开启驳回直送而传 `current`，后端返回 `110507` 且不执行驳回。
 - 盖章和归档节点不支持，后端返回 `110507`；CLI 不提供 `archive_number`。
 - 非幂等；出现“执行结果不确定”时先查询任务列表或流程实例，禁止直接重试。
 

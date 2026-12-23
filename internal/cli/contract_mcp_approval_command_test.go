@@ -80,6 +80,22 @@ func TestContractMCPApprovalCommandsUseUserEndpoints(t *testing.T) {
 			wantBody:     `{"action":"reject","comment":"条款风险未解决"}`,
 			responseBody: `{"code":0,"data":{"action":"reject"}}`,
 		},
+		{
+			name:         "task reject with direct return current",
+			args:         []string{"contract", "approval", "task", "reject", "task-2", "--profile", "contract", "--as", "user", "--comment", "请修改后直达当前节点", "--reject-return", "current"},
+			wantMethod:   http.MethodPost,
+			wantPath:     "/open-apis/contract/v1/mcp/tasks/task-2/approval",
+			wantBody:     `{"action":"reject","comment":"请修改后直达当前节点","reject_return_code":1}`,
+			responseBody: `{"code":0,"data":{"action":"reject"}}`,
+		},
+		{
+			name:         "task reject with explicit restart",
+			args:         []string{"contract", "approval", "task", "reject", "task-2", "--profile", "contract", "--as", "user", "--comment", "从头重走流程", "--reject-return", " RESTART "},
+			wantMethod:   http.MethodPost,
+			wantPath:     "/open-apis/contract/v1/mcp/tasks/task-2/approval",
+			wantBody:     `{"action":"reject","comment":"从头重走流程","reject_return_code":0}`,
+			responseBody: `{"code":0,"data":{"action":"reject"}}`,
+		},
 	}
 
 	for _, tc := range testCases {
@@ -163,6 +179,31 @@ func TestContractMCPApprovalCommandsValidateIdentityAndInputsBeforeHTTP(t *testi
 			name:    "approve rejects invalid file id",
 			args:    []string{"contract", "approval", "task", "approve", "task-1", "--profile", "contract", "--as", "user", "--file-id", "0"},
 			wantErr: "--file-id must be a positive integer",
+		},
+		{
+			name:    "reject rejects invalid reject-return value",
+			args:    []string{"contract", "approval", "task", "reject", "task-1", "--profile", "contract", "--as", "user", "--comment", "原因", "--reject-return", "direct"},
+			wantErr: "--reject-return must be one of restart, current",
+		},
+		{
+			name:    "reject rejects blank reject-return value",
+			args:    []string{"contract", "approval", "task", "reject", "task-1", "--profile", "contract", "--as", "user", "--comment", "原因", "--reject-return", "   "},
+			wantErr: "--reject-return must be one of restart, current",
+		},
+		{
+			name:    "reject rejects duplicate reject-return flags",
+			args:    []string{"contract", "approval", "task", "reject", "task-1", "--profile", "contract", "--as", "user", "--comment", "原因", "--reject-return", "current", "--reject-return", "restart"},
+			wantErr: "--reject-return may only be specified once",
+		},
+		{
+			name:    "reject rejects duplicate reject-return flags even with earlier invalid value",
+			args:    []string{"contract", "approval", "task", "reject", "task-1", "--profile", "contract", "--as", "user", "--comment", "原因", "--reject-return", "invalid", "--reject-return", "current"},
+			wantErr: "--reject-return may only be specified once",
+		},
+		{
+			name:    "approve rejects reject-return flag",
+			args:    []string{"contract", "approval", "task", "approve", "task-1", "--profile", "contract", "--as", "user", "--comment", "同意", "--reject-return", "current"},
+			wantErr: `unknown flag "--reject-return"`,
 		},
 	}
 

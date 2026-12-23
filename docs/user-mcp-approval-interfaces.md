@@ -286,6 +286,7 @@ Content-Type: application/json
 | `action` | String | 是 | `approve` 或 `reject`，大小写不敏感 |
 | `comment` | String | 条件必填 | `reject` 时必填且不能为空白；`approve` 时选填 |
 | `file_ids` | String[] | 否 | `approveAttachment` 类型的审批附件 ID |
+| `reject_return_code` | Integer | 否 | 拒绝后重新提交方式：`0` 流程重新执行、`1` 直接返回当前节点；仅 `action=reject` 时有效，不传默认 `0`；节点未开启驳回直送时传 `1` 返回 `110507` |
 | `archive_number` | String | 否 | 兼容保留字段；MCP 当前不处理归档节点，无需传入 |
 
 `file_ids` 中每个 ID 必须是正整数且属于当前租户：可以是当前用户通过 MCP 上传且 commit 后未超过 30 分钟的 `approveAttachment`；不支持直接复用已有审批附件、正文、普通附件或评论附件，需要重新按上述流程上传；重复 ID 按首次出现顺序去重。
@@ -300,12 +301,13 @@ Content-Type: application/json
 }
 ```
 
-拒绝示例：
+拒绝示例（指定重提后直接返回当前节点）：
 
 ```json
 {
   "action": "reject",
-  "comment": "合同条款风险尚未解决，请修改后重新提交"
+  "comment": "合同条款风险尚未解决，请修改后重新提交",
+  "reject_return_code": 1
 }
 ```
 
@@ -321,7 +323,14 @@ contract-cli contract approval task approve <task-instance-id> \
 contract-cli contract approval task reject <task-instance-id> \
   --profile contract --as user \
   --comment "合同条款风险尚未解决"
+
+contract-cli contract approval task reject <task-instance-id> \
+  --profile contract --as user \
+  --comment "合同条款风险尚未解决，请修改后直接返回我审批" \
+  --reject-return current
 ```
+
+`--reject-return` 仅用于 `reject`，支持 `restart`（`reject_return_code: 0`，流程重新执行）和 `current`（`reject_return_code: 1`，直接返回当前节点）；不传时不写入该字段，服务端默认按 `0` 处理。若当前节点未开启驳回直送而指定 `current`，服务端会直接返回 `110507` 且不执行驳回。
 
 本接口只处理普通审批节点，不支持盖章和归档节点，也不支持转办、加签、撤回、作废等动作。它不是幂等接口；成功后重复调用会返回不可操作。出现“执行结果不确定”时，先重新查询任务列表或流程详情。
 
@@ -395,12 +404,12 @@ app 上传及 user 的其他 `file_type` 继续使用原 `POST /open-apis/contra
 
 | 业务码 | 典型场景 | 建议 |
 |---|---|---|
-| `110000` | 任务查询或处理参数非法 | 检查任务类型、分页、action、comment 和附件 ID |
+| `110000` | 任务查询或处理参数非法 | 检查任务类型、分页、action、comment、`reject_return_code` 和附件 ID |
 | `110001` | 下载接口没有有效个人登录身份 | 重新完成 user 授权 |
 | `110002` | 系统、BPM 或文件存储链路异常 | 读接口可稍后重试；写接口先查询状态 |
 | `110004` | 个人身份无效，或附件不满足当前用户授权/业务归属要求 | 检查 user Token、上传用途、同用户 commit、30 分钟有效期和已有文件归属 |
 | `110125` | 流程、合同、文件、任务不存在、不可见或不可操作 | 重新查询本人可见资源，不区分不存在和无权限 |
-| `110507` | 盖章或归档任务不支持 MCP 审批 | 转到合同系统页面处理 |
+| `110507` | 盖章/归档任务不支持 MCP 审批，或当前节点不支持 `reject_return_code=1`（驳回后直接返回当前节点） | 盖章/归档转页面处理；不支持直达时可改用不传或 `--reject-return restart` |
 | `110509` | 合同、流程或下游状态不允许该动作 | 根据返回信息检查最新状态 |
 | `110602` | 评论写入失败 | 查询评论确认是否成功，再决定后续处理 |
 | `110603` | 评论内容超过系统长度限制 | 缩短评论正文 |
