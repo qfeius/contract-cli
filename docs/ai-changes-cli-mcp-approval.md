@@ -1,5 +1,16 @@
 # AI 变更记录：CLI MCP 审批支持
 
+## 2026-12-22（驳回重提方式 --reject-return 支持）
+
+- 改动内容：为 `contract approval task reject` 新增可选参数 `--reject-return restart|current`，分别序列化为请求体 `reject_return_code: 0`（流程重新执行）和 `1`（直接返回当前节点）；未传时不写入该字段以保持存量请求体兼容。
+- 关键决策：
+  - 沿用同文件 `--task-type todo|done|notice` 语义化枚举风格，仅对 `reject` 子命令注册 `--reject-return`；`approve` 传该参数、重复传 `--reject-return` 或 `reject` 传非法/空白值均在发 HTTP 前拦截。
+  - 日志补充非敏感 `reject_return_code`，保留 `--comment` 脱敏不变。
+  - Review 复审修复：禁止重复传入 `--reject-return`（避免静默覆盖冲突值或跳过前序非法值），补齐 `reject/approve --help` 正反契约单测并同步更新 `docs/cli-command-reference.md`。
+- 影响范围：`internal/cli/contract_approval_mcp_command.go`、`help.go`、`docs/user-mcp-approval-interfaces.md`、`docs/cli-command-reference.md`、`skills/contract-cli-contract/references/{approval-mcp-fields.md,commands.md}` 及命令/帮助/Skill 契约单测。
+- 验证结果：TDD 红转绿后，`go test ./...`（19/19 包）、`go vet ./...`、`smoke.sh`、`package-dry-run.sh`、`local-install.sh`、`build-flags.sh`、`feature-baseline.sh` 与 `git diff --check` 全部通过；Test 环境使用 `1.9.18-test-reject-return` 构建包完成普通合同端到端闭环验收（`--reject-return current` 直达跳过节点 1、附件+直达、省略参数默认重走、显式 `restart`、未开直达 `110507` 拦截、本地非法参数拦截及 `approve`/盖章归档回归）。
+- 未处理项或风险项：本次提交 PR 合入 `upstream/release`；正式打 Tag 发 npm 须待绿环境后端 `clm` 与 `prod-contract-charts`（#916）上线生效后再执行。
+
 ## 2026-09-15（评论查询统一响应人员 ID 类型）
 
 - 改动内容：`list-process-comments` 固定携带 `user_id_type=user_id`，与流程详情、个人任务和合同查询一致。

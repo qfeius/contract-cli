@@ -103,14 +103,29 @@ func TestHelpRequestsRenderExpectedTopics(t *testing.T) {
 			},
 		},
 		{
+			name: "contract approval approve help",
+			args: []string{"contract", "approval", "task", "approve", "--help"},
+			contains: []string{
+				"contract approval task approve",
+				"--comment <text>",
+				"--file-id <file-id>",
+				"盖章/归档节点不支持",
+			},
+			notContains: []string{
+				"--reject-return",
+			},
+		},
+		{
 			name: "contract approval reject help",
 			args: []string{"contract", "approval", "task", "reject", "--help"},
 			contains: []string{
 				"contract approval task reject",
 				"--comment <text>",
 				"--file-id <file-id>",
+				"--reject-return <restart|current>",
 				"reject 时必填",
 				"盖章/归档节点不支持",
+				"110507",
 			},
 		},
 		{

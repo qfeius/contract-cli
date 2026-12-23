@@ -25,6 +25,10 @@ func TestContractSkillDocumentsMCPApprovalWorkflow(t *testing.T) {
 		"contract approval task list",
 		"contract approval task approve",
 		"contract approval task reject",
+		"--reject-return",
+		"reject_return_code",
+		"restart",
+		"current",
 		"contract download-file",
 		"--mention-id-type",
 		"task_type_code",
@@ -49,6 +53,7 @@ func TestContractSkillDocumentsMCPApprovalWorkflow(t *testing.T) {
 		"contract-cli contract approval task list --profile contract --as user",
 		"contract-cli contract approval task approve <task-instance-id> --profile contract --as user",
 		"contract-cli contract approval task reject <task-instance-id> --profile contract --as user",
+		"--reject-return current",
 		"contract-cli contract download-file <file-id> --contract <contract-id> --profile contract --as user",
 	})
 }
@@ -64,6 +69,8 @@ func TestUserMCPApprovalInterfaceDocumentCoversSixAPIs(t *testing.T) {
 		"POST /open-apis/contract/v1/mcp/process_instances/{process_instance_id}/comments",
 		"POST /open-apis/contract/v1/mcp/tasks",
 		"POST /open-apis/contract/v1/mcp/tasks/{task_instance_id}/approval",
+		"reject_return_code",
+		"--reject-return",
 		"Bearer <user_access_token>",
 		"X-MCP-Response-Profile",
 		"task_status",
@@ -79,5 +86,12 @@ func TestUserMCPApprovalInterfaceDocumentCoversSixAPIs(t *testing.T) {
 		"Content-Length",
 		"expires_in_seconds",
 		"执行结果不确定",
+	})
+
+	commandRef := readTextFile(t, filepath.Join("..", "..", "docs", "cli-command-reference.md"))
+	assertContainsAll(t, "cli-command-reference.md", commandRef, []string{
+		"contract-cli contract approval task reject <task-instance-id> --profile contract --as user --comment \"条款风险未解决\" --reject-return current",
+		"--reject-return",
+		"reject_return_code",
 	})
 }

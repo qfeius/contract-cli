@@ -2212,22 +2212,37 @@ func userMCPCommonFlags() []helpFlag {
 }
 
 func approvalTaskActionHelp(action string, summary string) helpTopic {
+	extraFlags := []helpFlag{
+		{"--comment <text>", "审批意见；reject 时必填且不能为空白"},
+		{"--file-id <file-id>", "审批附件 ID，可重复；附件类型必须是 approveAttachment"},
+	}
+	examples := []string{
+		"contract-cli contract approval task " + action + " <task-instance-id> --profile contract --as user --comment <审批意见>",
+	}
+	notes := []string{
+		"仅支持 --as user；盖章/归档节点不支持，后端返回 110507。",
+		"走 POST /open-apis/contract/v1/mcp/tasks/{task_instance_id}/approval。",
+		"非幂等；结果不确定时先查询 task list 或 approval get，不要直接重试。",
+	}
+	if action == "reject" {
+		extraFlags = append(extraFlags, helpFlag{
+			"--reject-return <restart|current>",
+			"拒绝后重新提交方式：restart=0（流程重新执行），current=1（直接返回当前节点）；不传默认 0",
+		})
+		examples = append(examples,
+			"contract-cli contract approval task reject <task-instance-id> --profile contract --as user --comment <审批意见> --reject-return current",
+		)
+		notes = append(notes,
+			"仅审批节点开启驳回后直接返回当前节点时支持 --reject-return current；未开启时后端返回 110507 且不执行驳回。",
+		)
+	}
 	return helpTopic{
-		Name:    "contract approval task " + action,
-		Summary: summary,
-		Usage:   []string{"contract-cli contract approval task " + action + " <task-instance-id> [flags]"},
-		Flags: concatHelpFlags(userMCPCommonFlags(), []helpFlag{
-			{"--comment <text>", "审批意见；reject 时必填且不能为空白"},
-			{"--file-id <file-id>", "审批附件 ID，可重复；附件类型必须是 approveAttachment"},
-		}),
-		Examples: []string{
-			"contract-cli contract approval task " + action + " <task-instance-id> --profile contract --as user --comment <审批意见>",
-		},
-		Notes: []string{
-			"仅支持 --as user；盖章/归档节点不支持，后端返回 110507。",
-			"走 POST /open-apis/contract/v1/mcp/tasks/{task_instance_id}/approval。",
-			"非幂等；结果不确定时先查询 task list 或 approval get，不要直接重试。",
-		},
+		Name:     "contract approval task " + action,
+		Summary:  summary,
+		Usage:    []string{"contract-cli contract approval task " + action + " <task-instance-id> [flags]"},
+		Flags:    concatHelpFlags(userMCPCommonFlags(), extraFlags),
+		Examples: examples,
+		Notes:    notes,
 	}
 }
 

@@ -11,11 +11,13 @@ import (
 )
 
 const (
-	approvalTaskTypeTodo   = 0
-	approvalTaskTypeDone   = 1
-	approvalTaskTypeNotice = 2
-	approvalTaskPageMin    = 1
-	approvalTaskPageMax    = 100
+	approvalTaskTypeTodo        = 0
+	approvalTaskTypeDone        = 1
+	approvalTaskTypeNotice      = 2
+	approvalTaskPageMin         = 1
+	approvalTaskPageMax         = 100
+	approvalRejectReturnRestart = 0
+	approvalRejectReturnCurrent = 1
 )
 
 func (a *App) runContractApprovalComment(ctx context.Context, args []string) error {
@@ -179,7 +181,11 @@ func parseApprovalTaskType(value string) (int, error) {
 }
 
 func (a *App) runContractApprovalTaskAction(ctx context.Context, action string, args []string) error {
-	parsed, err := parseArgs(args, commonValueFlags("--comment", "--file-id"), commonBoolFlags())
+	valueFlags := commonValueFlags("--comment", "--file-id")
+	if action == "reject" {
+		valueFlags = commonValueFlags("--comment", "--file-id", "--reject-return")
+	}
+	parsed, err := parseArgs(args, valueFlags, commonBoolFlags())
 	if err != nil {
 		return err
 	}
@@ -205,13 +211,30 @@ func (a *App) runContractApprovalTaskAction(ctx context.Context, action string, 
 	if len(fileIDs) > 0 {
 		bodyObject["file_ids"] = fileIDs
 	}
+	var rejectReturnCode *int
+	if action == "reject" && parsed.HasValue("--reject-return") {
+		values := parsed.Strings("--reject-return")
+		if len(values) > 1 {
+			return fmt.Errorf("--reject-return may only be specified once")
+		}
+		code, err := parseApprovalRejectReturn(values[0])
+		if err != nil {
+			return err
+		}
+		rejectReturnCode = &code
+		bodyObject["reject_return_code"] = code
+	}
 	body, err := marshalJSONObject(bodyObject)
 	if err != nil {
 		return err
 	}
 
 	taskInstanceID := strings.TrimSpace(parsed.positionals[0])
-	a.logger.Info("run contract approval task action", "task_instance_id", taskInstanceID, "action", action)
+	if rejectReturnCode != nil {
+		a.logger.Info("run contract approval task action", "task_instance_id", taskInstanceID, "action", action, "reject_return_code", *rejectReturnCode)
+	} else {
+		a.logger.Info("run contract approval task action", "task_instance_id", taskInstanceID, "action", action)
+	}
 	client, requestContext, err := a.openPlatformClientAndContextForOptions(options, contractMCPPathPrefix+"/tasks/"+taskInstanceID+"/approval", openplatform.IdentityPolicyUserOnly)
 	if err != nil {
 		return err
@@ -222,6 +245,17 @@ func (a *App) runContractApprovalTaskAction(ctx context.Context, action string, 
 		return err
 	}
 	return a.renderContractMCPResponse(options, response)
+}
+
+func parseApprovalRejectReturn(value string) (int, error) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "restart":
+		return approvalRejectReturnRestart, nil
+	case "current":
+		return approvalRejectReturnCurrent, nil
+	default:
+		return 0, fmt.Errorf("--reject-return must be one of restart, current")
+	}
 }
 
 func validateApprovalFileIDs(values []string) ([]string, error) {
