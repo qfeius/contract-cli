@@ -198,7 +198,7 @@ func (a *App) executeOpenPlatformCommandWithCommonQuery(ctx context.Context, opt
 		return err
 	}
 	if !includeCommonQuery {
-		// Web 通道不注入开放平台公共参数；结构化命令保留 blue 的 ID 类型及编辑人保护。
+		// 两个通用通道只传显式 query；结构化命令保留原有 ID 类型及编辑人保护。
 		requestContext.CommonQuery = nil
 	}
 

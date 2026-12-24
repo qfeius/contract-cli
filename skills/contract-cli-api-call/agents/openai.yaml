@@ -1,7 +1,7 @@
 interface:
   display_name: "Contract CLI API Call"
-  short_description: "Non-standalone Open Web transport metadata kept for repository maintenance"
-  default_prompt: "Do not invoke this directory as a standalone skill. Use a business Skill that supplies a verified Open Web request recipe, then execute it through contract-cli api call --channel web."
+  short_description: "Non-standalone Open Web and Open API transport reference"
+  default_prompt: "Do not invoke as a standalone skill. Use a verified business Skill recipe: --channel web for /open-web/web/ or --channel open-api for /open-apis/."
 
 policy:
   allow_implicit_invocation: false

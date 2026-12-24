@@ -36,28 +36,30 @@ func (a *App) runAPICall(ctx context.Context, args []string) error {
 		a.logger.Error("parse api call failed")
 		return err
 	}
-	a.logger.Info("api call requested", "channel", options.channel, "method", method, "path", path)
-
-	if options.channel == "" {
-		err = fmt.Errorf("--channel web is required")
-		a.logger.Error("api call channel rejected", "method", method, "path", path, "error", err.Error())
-		return err
+	a.logger.Info("api call requested", "channel", options.channel, "method", method)
+	switch options.channel {
+	case "web":
+		err = openplatform.ValidateOpenWebPath(path)
+	case "open-api":
+		err = openplatform.ValidateOpenAPIPath(path)
+	case "":
+		err = fmt.Errorf("--channel is required (web or open-api)")
+	default:
+		err = fmt.Errorf("unsupported api channel %q; use web or open-api", options.channel)
 	}
-	if options.channel != "web" {
-		err = fmt.Errorf("unsupported api channel %q; only web is available", options.channel)
-		a.logger.Error("api call channel rejected", "channel", options.channel, "method", method, "path", path, "error", err.Error())
-		return err
-	}
-
-	normalizedMethod, err := normalizeOpenWebMethod(method)
 	if err != nil {
-		a.logger.Error("api call method rejected", "channel", options.channel, "method", method, "path", path, "error", err.Error())
+		a.logger.Error("api call target rejected", "channel", options.channel)
 		return err
 	}
-	method = normalizedMethod
-	if err = openplatform.ValidateOpenWebPath(path); err != nil {
-		a.logger.Error("api call path rejected", "channel", options.channel, "method", method, "path", path, "error", err.Error())
-		return err
+	method = strings.ToUpper(strings.TrimSpace(method))
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+	default:
+		a.logger.Error("api call method rejected", "channel", options.channel)
+		if options.channel == "web" {
+			return fmt.Errorf("unsupported Open Web method %q", method)
+		}
+		return fmt.Errorf("unsupported Open API method %q", method)
 	}
 
 	body, err := resolveRawBody(ctx, options.commandOptions)
@@ -65,7 +67,7 @@ func (a *App) runAPICall(ctx context.Context, args []string) error {
 		a.logger.Error("resolve api call body failed", "channel", options.channel, "method", method, "path", path, "error", err.Error())
 		return err
 	}
-	a.logger.Info("dispatch api web call", "method", method, "path", path, "query_keys", len(options.query), "body_bytes", len(body))
+	a.logger.Info("dispatch api call", "channel", options.channel, "method", method, "path", path, "query_keys", len(options.query), "body_bytes", len(body))
 
 	request := openplatform.Request{
 		Method:         method,
@@ -77,7 +79,7 @@ func (a *App) runAPICall(ctx context.Context, args []string) error {
 		IdentityPolicy: openplatform.IdentityPolicyUserOnly,
 	}
 	if err = a.executeOpenPlatformCommandWithoutCommonQuery(ctx, options.commandOptions, request); err != nil {
-		a.logger.Error("api web call failed", "method", method, "path", path)
+		a.logger.Error("api call failed", "channel", options.channel, "method", method, "path", path)
 		return err
 	}
 	return nil
@@ -95,11 +97,11 @@ func parseAPICallArgs(args []string) (apiCallOptions, string, string, error) {
 	headers := make(http.Header)
 	for _, value := range parsed.Strings("--header") {
 		key, headerValue, ok := strings.Cut(value, ":")
-		if !ok || strings.TrimSpace(key) == "" {
-			return apiCallOptions{}, "", "", fmt.Errorf("invalid --header %q; expected Key: Value", value)
+		if !ok || strings.TrimSpace(key) == "" || strings.ContainsAny(value, "\r\n\x00") {
+			return apiCallOptions{}, "", "", fmt.Errorf("invalid --header; expected Key: Value")
 		}
 		key = strings.TrimSpace(key)
-		if isManagedOpenWebHeader(key) {
+		if isManagedAPIHeader(key) {
 			return apiCallOptions{}, "", "", fmt.Errorf("header %q is managed by contract-cli and cannot be passed with --header", key)
 		}
 		headers.Add(key, strings.TrimSpace(headerValue))
@@ -123,25 +125,23 @@ func parseAPICallArgs(args []string) (apiCallOptions, string, string, error) {
 	}, parsed.positionals[0], parsed.positionals[1], nil
 }
 
-func normalizeOpenWebMethod(method string) (string, error) {
-	normalized := strings.ToUpper(strings.TrimSpace(method))
-	switch normalized {
-	case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
-		return normalized, nil
-	default:
-		return "", fmt.Errorf("unsupported Open Web method %q", method)
+func isManagedAPIHeader(header string) bool {
+	// Gateways may normalize underscores to hyphens. Reserve platform namespaces,
+	// including internal context headers, rather than listing individual APIs.
+	normalized := strings.ReplaceAll(strings.ToLower(header), "_", "-")
+	for _, prefix := range []string{"x-qfei-", "z-", "x-gate-", "x-forwarded-", "x-user-", "x-tenant-", "x-employee-"} {
+		if strings.HasPrefix(normalized, prefix) {
+			return true
+		}
 	}
-}
-
-func isManagedOpenWebHeader(header string) bool {
-	normalized := strings.ToLower(strings.TrimSpace(header))
 	switch normalized {
-	case "authorization", "cookie", "proxy-authorization",
-		"z-tenant-id", "z-user-id", "x-gate-auth", "sourcetype",
-		"forwarded", "x-real-ip",
-		"x-qfei-channel-type", "x-qfei-agent-source-type", "x-qfei-product-code":
+	case "authorization", "cookie", "proxy-authorization", "host", "forwarded", "x-real-ip",
+		"sourcetype", "source-type", "user-id", "userid", "tenant-id", "tenantid", "employee-id", "employeeid",
+		"x-user", "x-tenant", "x-employee", "x-userid", "x-tenantid", "x-employeeid",
+		"traceparent", "tracestate", "x-log-id", "x-http-method-override", "x-method-override",
+		"x-original-url", "x-rewrite-url", "connection", "transfer-encoding", "content-length":
 		return true
 	default:
-		return strings.HasPrefix(normalized, "x-forwarded-")
+		return false
 	}
 }

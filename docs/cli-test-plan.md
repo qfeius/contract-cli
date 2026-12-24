@@ -1196,14 +1196,15 @@ contract-cli mdm fields list --profile "$PROFILE" --as user --biz-line vendor_ri
 GET /open-apis/contract/v1/mcp/config/config_list
 ```
 
-## 7. api call Open Web 通道测试
+## 7. api call Open Web 与 Open API 通道测试
 
 ### 7.1 已验证配方的只读调用
 
-在已确认的 prod profile 和授权范围内，使用业务 Skill 已验证的只读接口配方；以下示例来自合同交接的当前用户查询：
+在已确认的 profile 和授权范围内，使用业务 Skill 已验证的只读接口配方，分别检查页面接口和标准接口：
 
 ```bash
 contract-cli api call --channel web GET /open-web/web/clm/employee/info --profile "$PROFILE" --as user --output json
+contract-cli api call --channel open-api POST /open-apis/contract/v1/mcp/contracts/search --profile "$PROFILE" --as user --input-file request.json --output json
 ```
 
 预期结果：
@@ -1219,9 +1220,11 @@ contract-cli api call GET /open-web/web/clm/employee/info --profile "$PROFILE"
 contract-cli api call --channel web GET /open-apis/contract/v1/mcp/config/config_list --profile "$PROFILE"
 contract-cli api call --channel web GET /open-web/web/clm/employee/info --profile "$PROFILE" --as app
 contract-cli api call --channel web GET /open-web/web/clm/employee/info --profile "$PROFILE" --header 'Authorization: blocked'
+contract-cli api call --channel open-api GET /open-web/web/clm/employee/info --profile "$PROFILE"
+contract-cli api call --channel open-api GET /open-apis/contract/v1/mcp/departments --profile "$PROFILE" --header 'X-Qfei-Identity: blocked'
 ```
 
-预期结果：上述请求均在发送业务 HTTP 请求前失败，分别提示缺少 `--channel web`、路径必须是相对 `/open-web/web/`、仅支持 user、Authorization 由 CLI 管理。其他通道、绝对 URL、路径中嵌入 query、路径穿越、Cookie 和可信身份头也应被拒绝。
+预期结果：缺少通道、跨通道路径、app 身份和受保护头均在业务 HTTP 请求前失败。未知通道、绝对 URL、路径中嵌入 query、路径穿越和 Cookie 也应被拒绝。模拟 403、503 和 POST 超时，核对错误与 trace_id，不切换通道、不自动重发。
 
 ### 7.3 帮助入口公开
 
@@ -1234,7 +1237,7 @@ contract-cli api call --help
 预期结果：
 
 - `contract-cli --help` 展示 `contract-cli api call`。
-- 两种调用帮助均展示必填 `--channel web`、仅支持 user 与 `/open-web/web/` 路径的限制。
+- 两种调用帮助均展示必填通道、user 限制，以及 web 与 open-api 各自的路径前缀。
 - `rule` 及 `approval-matrix` 别名的结构操作帮助不再声称通用调用被关闭；矩阵操作仍使用结构化命令。
 
 ### 7.4 不发布独立传输 Skill

@@ -953,11 +953,11 @@ contract-cli update check --output json
 | 9 | v1.9.5 | 按 15 个 Skill 重构用户场景和能力地图，补齐合同创建、审批等 36 个场景；增加中文简称及个人 / 应用授权标记。 | 2026-10-13 |
 
 
-## 合同交接与 Open Web 通道
+## 合同交接与通用接口调用
 
 合同交接使用内置 `contract-handover` Skill：复用已有合同搜索、核对同环境和内部 ID、说明影响并确认后交接，再逐份回查。参数见 [交接 Skill](skills/contract-handover/SKILL.md)。
 
-通用入口为 `contract-cli api call --channel web <METHOD> <PATH>`，仅支持 user 身份与 `/open-web/web/**` 相对路径。沿用当前已授权 profile，query 使用 `--query`，JSON 使用 `--input-file`。不允许自带 Authorization、Cookie 或身份覆盖头；通用入口不替代结构化命令的业务规则。当前环境支持范围不因此改变。
+业务 Skill 有已验证的接口配方时，页面接口 `/open-web/web/**` 使用 `contract-cli api call --channel web`，标准接口 `/open-apis/**` 使用 `contract-cli api call --channel open-api`。两者仅支持 user，按当前已授权 profile 执行，不自动切换通道。query 使用 `--query`，JSON 使用 `--input-file`。不允许自带 Authorization、Cookie 或身份覆盖头；通用入口不替代结构化命令的业务规则。当前环境支持范围不因此改变。
 
 
 ### 个人协商查询（user）

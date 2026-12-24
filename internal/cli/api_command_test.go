@@ -159,7 +159,7 @@ func TestAPIWebCallDefaultsToUserIdentity(t *testing.T) {
 	}
 }
 
-func TestAPIWebCallReusesDeviceGrantCredential(t *testing.T) {
+func TestAPICallReusesDeviceGrantCredential(t *testing.T) {
 	t.Parallel()
 
 	now := time.Now()
@@ -188,15 +188,19 @@ func TestAPIWebCallReusesDeviceGrantCredential(t *testing.T) {
 		})},
 	})
 
-	if err := app.Run(context.Background(), []string{
-		"api", "call", "--channel", "web", "--profile", "contract",
-		"GET", "/open-web/web/clm/contract/info",
-	}); err != nil {
-		t.Fatalf("Run() error = %v", err)
+	for channel, path := range map[string]string{
+		"web":      "/open-web/web/clm/contract/info",
+		"open-api": "/open-apis/contract/v1/mcp/examples",
+	} {
+		if err := app.Run(context.Background(), []string{
+			"api", "call", "--channel", channel, "--profile", "contract", "GET", path,
+		}); err != nil {
+			t.Fatalf("%s: %v", channel, err)
+		}
 	}
 }
 
-func TestAPIWebCallRejectsUnsupportedChannelMethodAndPathBeforeHTTP(t *testing.T) {
+func TestAPICallRejectsUnsupportedChannelMethodAndPathBeforeHTTP(t *testing.T) {
 	t.Parallel()
 
 	testCases := []struct {
@@ -204,7 +208,7 @@ func TestAPIWebCallRejectsUnsupportedChannelMethodAndPathBeforeHTTP(t *testing.T
 		args    []string
 		wantErr string
 	}{
-		{name: "missing channel", args: []string{"GET", "/open-web/web/clm/contract/info"}, wantErr: "--channel web is required"},
+		{name: "missing channel", args: []string{"GET", "/open-web/web/clm/contract/info"}, wantErr: "--channel"},
 		{name: "other channel", args: []string{"--channel", "open-platform", "GET", "/open-web/web/clm/contract/info"}, wantErr: `unsupported api channel "open-platform"`},
 		{name: "invalid query", args: []string{"--channel", "web", "--query", "missing-equals", "GET", "/open-web/web/clm/contract/info"}, wantErr: "expected key=value"},
 		{name: "unsupported method", args: []string{"--channel", "web", "OPTIONS", "/open-web/web/clm/contract/info"}, wantErr: `unsupported Open Web method "OPTIONS"`},
@@ -342,7 +346,7 @@ func TestAPIWebCallSendsLargeInputFileUnchanged(t *testing.T) {
 	}
 }
 
-func TestAPICommandHelpIsExposedForWebChannel(t *testing.T) {
+func TestAPICommandHelpDescribesBothChannels(t *testing.T) {
 	t.Parallel()
 
 	for _, test := range []struct {
@@ -350,8 +354,8 @@ func TestAPICommandHelpIsExposedForWebChannel(t *testing.T) {
 		contains []string
 	}{
 		{args: []string{"help", "api"}, contains: []string{"contract-cli api call"}},
-		{args: []string{"help", "api", "call"}, contains: []string{"contract-cli api call", "--channel <web>", "/open-web/web/"}},
-		{args: []string{"api", "call", "--help"}, contains: []string{"contract-cli api call", "--channel <web>", "/open-web/web/"}},
+		{args: []string{"help", "api", "call"}, contains: []string{"contract-cli api call", "--channel <web|open-api>", "/open-web/web/", "/open-apis/"}},
+		{args: []string{"api", "call", "--help"}, contains: []string{"--channel web", "--channel open-api", "/open-web/web/", "/open-apis/"}},
 	} {
 		stdout := &bytes.Buffer{}
 		app := cli.New(cli.Options{Stdout: stdout, Stderr: &bytes.Buffer{}, Store: config.NewStore(t.TempDir())})
