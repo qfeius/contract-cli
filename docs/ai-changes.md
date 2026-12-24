@@ -1,3 +1,8 @@
+## 2026-12-24 - 限制 api call 的 HTTP 重定向
+- 范围：internal/cli/api_command.go、api_open_api_test.go、internal/openplatform/client.go、命令参考。
+- 决策：仅通用调用使用独立的跳转检查。写请求不跟随跳转；GET/HEAD 逐跳校验来源与通道并保留原客户端限制。
+- 回归：覆盖 301/302/303/307/308、两通道、跨源和非法路径，拦截后保留原始状态与 Trace ID。
+
 ## 2026-12-24 - 通用 Open API USER 通道
 - 范围：api call、请求路径校验、帮助、命令参考与共享 Skill；不增加独立 Skill 或接口白名单。
 - 决策：open-api 绑定 /open-apis/，web 绑定 /open-web/web/；复用个人凭据与现有 HTTP 客户端，只传显式 query。

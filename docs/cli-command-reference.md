@@ -530,6 +530,7 @@ contract-cli api call --channel open-api --profile contract --as user \
 安全边界：
 
 - 只接受 `GET`、`HEAD`、`POST`、`PUT`、`PATCH`、`DELETE` 和匹配通道的相对路径
+- 仅 `GET`、`HEAD` 可跟随同源、同通道且路径合法的重定向。写请求不跟随重定向；被拦截时返回原始 3xx 状态和 `trace_id`，请先核实结果，不要自动重发
 - query 必须通过 `--query` 传入，不得拼在 path 上
 - 不得通过 --header 传入 Authorization、Cookie、`Z-Tenant-Id`、`Z-User-Id`、`X-Gate-Auth`、`sourceType`、`Forwarded` / `X-Forwarded-*` 或 CLI 来源标识头。网关内部 `X-Qfei-*` 头和追踪头由平台管理，不能手动构造
 - 分页按接口契约原样回传服务端的游标，沿用相同身份和筛选条件。排查 HTTP 错误时保留错误信息与 `trace_id`；POST 结果不确定时不得自行重发

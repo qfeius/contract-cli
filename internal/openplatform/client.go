@@ -77,6 +77,8 @@ type Request struct {
 	OperationKind  OperationKind
 	// FileDownload enables business-error validation for file endpoints only.
 	FileDownload bool
+	// RestrictRedirects confines generic API calls to same-origin, same-channel reads.
+	RestrictRedirects bool
 }
 
 type Response struct {
@@ -306,7 +308,11 @@ func (c *Client) doOnce(ctx context.Context, method, fullURL string, headers htt
 		return response, err
 	}
 	*dispatched = true
-	resp, err := c.httpClient.Do(httpRequest)
+	client := c.httpClient
+	if request.RestrictRedirects {
+		client = c.apiCallHTTPClient(httpRequest)
+	}
+	resp, err := client.Do(httpRequest)
 	if err != nil {
 		return response, fmt.Errorf("perform open platform request: %w", err)
 	}
@@ -325,6 +331,33 @@ func (c *Client) doOnce(ctx context.Context, method, fullURL string, headers htt
 		return response, httpErr
 	}
 	return response, nil
+}
+
+func (c *Client) apiCallHTTPClient(first *http.Request) *http.Client {
+	// Keep the redirect policy local to this call, not the shared auth/transport client.
+	client := *c.httpClient
+	validatePath := ValidateOpenAPIPath
+	if strings.HasPrefix(first.URL.Path, OpenWebPathPrefix) {
+		validatePath = ValidateOpenWebPath
+	}
+	client.CheckRedirect = func(next *http.Request, via []*http.Request) error {
+		// Check the original method: net/http may already have rewritten POST to GET.
+		if (first.Method != http.MethodGet && first.Method != http.MethodHead) ||
+			next.URL.Scheme != first.URL.Scheme || !strings.EqualFold(next.URL.Host, first.URL.Host) ||
+			next.URL.User != nil || validatePath(next.URL.EscapedPath()) != nil {
+			c.logger.Warn("blocked generic API redirect", "method", first.Method)
+			return http.ErrUseLastResponse
+		}
+		if c.httpClient.CheckRedirect != nil {
+			return c.httpClient.CheckRedirect(next, via)
+		}
+		// Preserve net/http's default limit when there is no caller-supplied guard.
+		if len(via) >= 10 {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}
+	return &client
 }
 
 func responseErrorType(body []byte) string {

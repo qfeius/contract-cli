@@ -70,13 +70,14 @@ func (a *App) runAPICall(ctx context.Context, args []string) error {
 	a.logger.Info("dispatch api call", "channel", options.channel, "method", method, "path", path, "query_keys", len(options.query), "body_bytes", len(body))
 
 	request := openplatform.Request{
-		Method:         method,
-		Path:           path,
-		Query:          options.query,
-		Headers:        options.headers,
-		Body:           body,
-		Raw:            options.raw,
-		IdentityPolicy: openplatform.IdentityPolicyUserOnly,
+		Method:            method,
+		Path:              path,
+		Query:             options.query,
+		Headers:           options.headers,
+		Body:              body,
+		Raw:               options.raw,
+		IdentityPolicy:    openplatform.IdentityPolicyUserOnly,
+		RestrictRedirects: true,
 	}
 	if err = a.executeOpenPlatformCommandWithoutCommonQuery(ctx, options.commandOptions, request); err != nil {
 		a.logger.Error("api call failed", "channel", options.channel, "method", method, "path", path)

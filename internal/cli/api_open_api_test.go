@@ -3,6 +3,7 @@ package cli_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -13,6 +14,7 @@ import (
 
 	"cn.qfei/contract-cli/internal/cli"
 	"cn.qfei/contract-cli/internal/config"
+	"cn.qfei/contract-cli/internal/openplatform"
 )
 
 func genericAPIApp(t *testing.T, rt roundTripFunc) (*cli.App, *bytes.Buffer) {
@@ -108,6 +110,66 @@ func TestOpenAPICallRejectsUnsafeInputBeforeDispatch(t *testing.T) {
 		reject("managed by contract-cli", "GET", "/open-apis/foo", "--header", h+": sensitive-value")
 	}
 	reject("invalid --header", "GET", "/open-apis/foo", "--header", "X-Example: a\r\nCookie: sensitive-value")
+}
+
+func TestAPICallRedirectPolicy(t *testing.T) {
+	const api = "/open-apis/example/v1/"
+	const web = "/open-web/web/example/"
+	for _, tc := range []struct {
+		name, method, channel, target string
+		status                        int
+		follow                        bool
+	}{
+		{"POST must not turn into GET", "POST", "open-api", web + "next", 302, false},
+		{"POST body cannot cross channels", "POST", "open-api", web + "next", 307, false},
+		{"POST cannot replay within channel", "POST", "open-api", api + "next", 308, false},
+		{"Web write cannot replay", "PUT", "web", web + "next", 307, false},
+		{"PATCH cannot redirect", "PATCH", "open-api", api + "next", 303, false},
+		{"DELETE cannot redirect", "DELETE", "web", web + "next", 301, false},
+		{"GET cannot switch to web", "GET", "open-api", web + "next", 302, false},
+		{"HEAD cannot switch to API", "HEAD", "web", api + "next", 308, false},
+		{"unsafe redirect path", "GET", "open-api", api + "%252e%252e/next", 302, false},
+		{"other origin", "GET", "open-api", "https://example.org" + api + "next", 302, false},
+		{"same channel GET", "GET", "open-api", api + "next?page=2", 302, true},
+		{"same channel HEAD", "HEAD", "web", web + "next", 307, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			start := api + "start"
+			if tc.channel == "web" {
+				start = web + "start"
+			}
+			var trace string
+			calls := 0
+			app, out := genericAPIApp(t, func(r *http.Request) (*http.Response, error) {
+				calls++
+				if calls == 1 {
+					trace = r.Header.Get("X-Log-Id")
+					return &http.Response{StatusCode: tc.status, Request: r, Body: http.NoBody,
+						Header: http.Header{"Location": {tc.target}}}, nil
+				}
+				if !tc.follow || r.Method != tc.method || r.URL.RequestURI() != tc.target {
+					t.Fatalf("unexpected follow-up request: %s %s", r.Method, r.URL)
+				}
+				return jsonResponse(`{"code":0}`), nil
+			})
+			args := []string{"api", "call", "--channel", tc.channel, tc.method, start}
+			if tc.method == "POST" {
+				args = append(args, "--data", `{"example":1}`)
+			}
+			err := app.Run(context.Background(), args)
+			if tc.follow {
+				if err != nil || calls != 2 {
+					t.Fatalf("expected safe redirect, calls=%d err=%v", calls, err)
+				}
+				return
+			}
+			var status *openplatform.HTTPStatusError
+			if calls != 1 || out.Len() != 0 || !errors.As(err, &status) || status.StatusCode != tc.status ||
+				trace == "" || !strings.Contains(err.Error(), "trace_id="+trace) {
+				t.Fatalf("expected original redirect and trace, calls=%d output=%s err=%v", calls, out, err)
+			}
+		})
+	}
 }
 
 func TestOpenAPICallPreservesHTTPErrorAndDoesNotRetryPost(t *testing.T) {
