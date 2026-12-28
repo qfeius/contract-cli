@@ -129,7 +129,7 @@ contract-cli contract get <contract-id> --help
   - `mdm legal get --as app` 走 `/open-apis/mdm/v1/legal_entities/{legal_entity_id}`，并额外透传同名 query `legal_entity_id`
   - `mdm fields list --as user` 走 `/open-apis/contract/v1/mcp/config/config_list`
   - `mdm fields list --as app` 走 `/open-apis/mdm/v1/config/config_list`
-- `api call --channel web` 是已知 Open Web 页面接口的通用执行通道；接口发现、参数映射和业务编排由业务 Skill 负责
+- `api call --channel web` 执行页面接口，`api call --channel open-api` 执行标准开放接口；接口发现、参数映射和业务编排由业务 Skill 负责
 
 ### 通用输出
 
@@ -497,9 +497,9 @@ contract-cli auth use --profile contract --as app
 
 `auth use` 也支持 `--output json`，返回切换后的 profile、环境、身份、默认身份和结果消息。
 
-### 3. Open Web 通用调用
+### 3. 通用接口调用
 
-`contract-cli api call --channel web` 用于执行由业务 Skill 提供的已知页面接口。CLI 只负责环境、profile、user 授权复用、HTTP 传输和基础响应；不负责发现接口或业务编排。
+`contract-cli api call --channel web` 对应页面路径 `/open-web/web/**`；`contract-cli api call --channel open-api` 对应标准开放路径 `/open-apis/**`。使用业务 Skill 已验证的方法和相对路径，不能替换路径前缀或在失败时自动切换通道。CLI 复用 profile 和个人授权；接口开放范围和业务权限由服务端决定。
 
 命令：
 
@@ -511,11 +511,15 @@ contract-cli api call \
   --output json \
   POST /open-web/web/clm/statistic/contractInfoByTradingParty \
   --data '{"pageNum":1,"pageSize":20}'
+
+contract-cli api call --channel open-api --profile contract --as user \
+  POST /open-apis/contract/v1/mcp/contracts/search \
+  --input-file request.json --output json
 ```
 
 支持参数：
 
-- `--channel web`：必填；当前只开放 web 通道
+- `--channel web|open-api`：必填，按路径选择一个通道
 - `--profile`：不传时使用当前 profile
 - `--as user`：只支持 user；省略时也固定使用 user，不跟随 profile 的 app 默认身份
 - `--query key=value`：追加 query，可重复；CLI 不会自动补 `user_id_type`
@@ -525,9 +529,11 @@ contract-cli api call \
 
 安全边界：
 
-- 只接受 `GET`、`HEAD`、`POST`、`PUT`、`PATCH`、`DELETE` 和相对 `/open-web/web/` 路径
+- 只接受 `GET`、`HEAD`、`POST`、`PUT`、`PATCH`、`DELETE` 和匹配通道的相对路径
+- 仅 `GET`、`HEAD` 可跟随同源、同通道且路径合法的重定向。写请求不跟随重定向；被拦截时返回原始 3xx 状态和 `trace_id`，请先核实结果，不要自动重发
 - query 必须通过 `--query` 传入，不得拼在 path 上
-- 不得通过 --header 传入 Authorization、Cookie、`Z-Tenant-Id`、`Z-User-Id`、`X-Gate-Auth`、`sourceType`、`Forwarded` / `X-Forwarded-*` 或 CLI 来源标识头
+- 不得通过 --header 传入 Authorization、Cookie、`Z-Tenant-Id`、`Z-User-Id`、`X-Gate-Auth`、`sourceType`、`Forwarded` / `X-Forwarded-*` 或 CLI 来源标识头。网关内部 `X-Qfei-*` 头和追踪头由平台管理，不能手动构造
+- 分页按接口契约原样回传服务端的游标，沿用相同身份和筛选条件。排查 HTTP 错误时保留错误信息与 `trace_id`；POST 结果不确定时不得自行重发
 - 不读取或接收业务 Skill、对话文本中的 Token；授权只来自 CLI 自身 profile / Device Grant 凭证
 - HTTP 2xx 不代表业务成功，Agent 仍需按业务 Skill 给出的响应映射判断业务码和数据语义
 
@@ -1982,6 +1988,6 @@ contract-cli rule table import apply --profile contract --as app --plan-id <plan
 ## 后续扩展 app 接口时的建议落点
 
 - Open Web 通道仅支持 user 页面接口；新增 app 业务接口时继续优先沉淀成结构化命令
-- `api call --channel web` 只执行业务 Skill 已知的接口，不把它扩展成接口发现服务
+- `api call` 的两个通道只执行业务 Skill 已知的接口，不把它扩展成接口发现服务
 - 一旦新增结构化 app 命令，先更新本文档的“命令矩阵”和“身份规则”，再补实现与测试
 - 如果未来同一命令同时支持 user 和 app，需要在文档里明确写出路径差异、参数差异和默认身份规则

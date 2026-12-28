@@ -38,6 +38,7 @@ func TestCommandReferenceDocumentCoversCurrentSupportedCommands(t *testing.T) {
 		"contract-cli skills install",
 		"npx skills add qfeius/contract-cli -y -g",
 		"contract-cli api call --channel web",
+		"contract-cli api call --channel open-api",
 		"/open-web/web/",
 		"不得通过 --header 传入 Authorization",
 		"contract-cli update check",

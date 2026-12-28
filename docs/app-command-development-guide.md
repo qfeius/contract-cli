@@ -163,7 +163,7 @@ user 侧已有 MCP 工具时，优先保留原有 `s.do(...)` 实现，app 侧�
 
 MCP user-only 请求的固定 query 优先级更高。即使用户传 `--user-id-type employee_id`，MCP spec 固定的 `user_id_type=user_id` 也不能被覆盖。
 
-`api call --channel web` 使用重复的 `--query key=value` 显式提供业务 query，不自动补 `user_id_type` 或调用人参数；身份只来自 CLI 自身的 user 授权，不能以 query 或 header 覆盖可信身份。
+`api call --channel web` 和 `api call --channel open-api` 都仅支持 user，不用于验证 app 身份。两者通过重复的 `--query key=value` 显式提供业务 query，不自动补 `user_id_type` 或调用人参数，不能以 query 或 header 覆盖可信身份。
 
 ### 4.5 日志与安全
 

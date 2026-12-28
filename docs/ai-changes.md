@@ -1,3 +1,14 @@
+## 2026-12-24 - 限制 api call 的 HTTP 重定向
+- 范围：internal/cli/api_command.go、api_open_api_test.go、internal/openplatform/client.go、命令参考。
+- 决策：仅通用调用使用独立的跳转检查。写请求不跟随跳转；GET/HEAD 逐跳校验来源与通道并保留原客户端限制。
+- 回归：覆盖 301/302/303/307/308、两通道、跨源和非法路径，拦截后保留原始状态与 Trace ID。
+
+## 2026-12-24 - 通用 Open API USER 通道
+- 范围：api call、请求路径校验、帮助、命令参考与共享 Skill；不增加独立 Skill 或接口白名单。
+- 决策：open-api 绑定 /open-apis/，web 绑定 /open-web/web/；复用个人凭据与现有 HTTP 客户端，只传显式 query。
+- 边界：拒绝跨通道路径、身份和网关内部头；不自动切换通道，不新增写请求重试。
+- 回归：方法、Device 授权复用、原始游标与文件、错误追踪、通道隔离以及文档和帮助。
+
 ## 2026-11-30 - WorkBuddy 旧 pending 重连前核对
 - 范围：device-login、Device 授权锁内检查、待授权调度元数据、帮助、auth Skill 和适配文档。
 - 决策：旧 pending 展示前核对；明确拒绝/失效才同次换码，已授权保存成功，仍 pending 才复用；本轮拒绝/未知结果不循环重启。

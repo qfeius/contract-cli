@@ -1,6 +1,6 @@
 # contract-cli 命令设计文档
 
-> 维护说明：本文是阶段性设计记录，其中旧 `/open-apis/` 通用调用示例不代表当前能力。当前已开放 `api call --channel web`，仅支持 user 身份、相对 `/open-web/web/**` 路径与业务 Skill 已验证的接口配方；公开命令及参数请以 [cli-command-reference.md](cli-command-reference.md) 为准。
+> 维护说明：本文是阶段性设计记录。当前通用调用仅支持 user 身份和业务 Skill 已验证的接口配方：`api call --channel web` 对应 `/open-web/web/**`，`api call --channel open-api` 对应 `/open-apis/**`。公开命令及参数以 [cli-command-reference.md](cli-command-reference.md) 为准。
 
 ## 1. 背景
 
@@ -64,7 +64,7 @@
 ```bash
 contract-cli contract get 7023646046559404327
 contract-cli contract create --input-file contract.json
-contract-cli api call POST /open-apis/contract/v1/mcp/contracts/search --input-file contract-search.json
+contract-cli api call --channel open-api --as user POST /open-apis/contract/v1/mcp/contracts/search --input-file contract-search.json
 ```
 
 ### 3.3 输出规则
@@ -627,8 +627,8 @@ contract-cli rule table release TABLE001
 首版必须保留：
 
 ```bash
-contract-cli api call GET /open-apis/mdm/v1/vendors/1063197165850985296
-contract-cli api call POST /open-apis/mdm/v1/vendors --input-file vendor.json
+contract-cli api call --channel open-api --as user GET /open-apis/contract/v1/mcp/departments
+contract-cli api call --channel open-api --as user POST /open-apis/contract/v1/mcp/contracts/search --input-file contract-search.json
 ```
 
 设计说明：

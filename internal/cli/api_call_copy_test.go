@@ -80,6 +80,6 @@ func TestSharedAPICallGuidanceKeepsVerifiedRecipeBoundary(t *testing.T) {
 	assertContainsAll(t, "shared API call guidance", content, []string{
 		"api call --channel web", "/open-web/web/**", "仅支持 user", "已验证的接口配方",
 		"不发布独立 `SKILL.md`", "Authorization", "Cookie", "可信身份头",
-		"不接受 `/open-apis/**`", "未覆盖接口继续明确为暂不支持",
+		"api call --channel open-api", "/open-apis/**", "不自动切换通道", "未覆盖接口继续明确为暂不支持",
 	})
 }

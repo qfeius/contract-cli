@@ -7,6 +7,17 @@ import (
 	"unicode"
 )
 
+const openAPIPathPrefix = "/open-apis/"
+
+// ValidateOpenAPIPath checks the selected namespace before reading a body or credentials.
+func ValidateOpenAPIPath(path string) error {
+	if !strings.HasPrefix(path, openAPIPathPrefix) || path == openAPIPathPrefix {
+		return fmt.Errorf("open API path must be a relative %s path with a resource", openAPIPathPrefix)
+	}
+	_, err := validateRequestPath(path)
+	return err
+}
+
 func validateRequestPath(path string) (*url.URL, error) {
 	if strings.Contains(path, "://") {
 		return nil, fmt.Errorf("open platform path must be relative")
@@ -15,7 +26,7 @@ func validateRequestPath(path string) (*url.URL, error) {
 		if err := ValidateOpenWebPath(path); err != nil {
 			return nil, err
 		}
-	} else if !strings.HasPrefix(path, "/open-apis/") {
+	} else if !strings.HasPrefix(path, openAPIPathPrefix) {
 		return nil, fmt.Errorf("open platform path must be a relative /open-apis/ or %s path", OpenWebPathPrefix)
 	}
 	if strings.TrimSpace(path) != path || strings.ContainsAny(path, "?#\\;") || strings.Contains(path, "//") {

@@ -215,7 +215,7 @@ func helpRegistry() map[string]helpTopic {
 		{"contract-cli skills install [flags]", "安装内置 Agent skills"},
 		{"contract-cli update check [flags]", "检查 npm 远端版本"},
 		{"contract-cli environment inspect [flags]", "探测当前 CLI 的宿主客户端环境"},
-		{"contract-cli api call [flags] <METHOD> <PATH>", "调用 Skill 已知的 Open Web 页面接口"},
+		{"contract-cli api call [flags] <METHOD> <PATH>", "调用 Skill 已知的 Open Web 或 Open API 接口"},
 		{"contract-cli contract <subcommand> [flags]", "合同结构化命令"},
 		{"contract-cli employee list [flags]", "按姓名或部门查询人员"},
 		{"contract-cli department list [flags]", "查询部门候选与部门 ID"},
@@ -281,15 +281,15 @@ func addAPIHelp(registry map[string]helpTopic) {
 		Name:  "api",
 		Usage: []string{"contract-cli api <subcommand> [flags]"},
 		Commands: []helpCommand{
-			{"contract-cli api call [flags] <METHOD> <PATH>", "调用 Skill 已知的 Open Web 页面接口"},
+			{"contract-cli api call [flags] <METHOD> <PATH>", "调用 Skill 已知的 Open Web 或 Open API 接口"},
 		},
 	}
 	registry["api call"] = helpTopic{
 		Name:    "api call",
-		Summary: "复用 CLI user profile 授权，调用已知的 /open-web/web/** 页面接口。",
-		Usage:   []string{"contract-cli api call --channel web [flags] <METHOD> <PATH>"},
+		Summary: "复用 CLI user profile 授权，调用已知的页面接口或标准 Open API。",
+		Usage:   []string{"contract-cli api call --channel <web|open-api> [flags] <METHOD> <PATH>"},
 		Flags: []helpFlag{
-			{"--channel <web>", "必填；当前只开放 web 通道"},
+			{"--channel <web|open-api>", "必填；web 对应 /open-web/web/，open-api 对应 /open-apis/"},
 			{"--profile <name>", "profile 名称；不传使用当前 profile"},
 			{"--as <user>", "仅支持 user；不传时固定使用 user"},
 			{"--query <key=value>", "追加 query 参数；可重复"},
@@ -302,10 +302,11 @@ func addAPIHelp(registry map[string]helpTopic) {
 		Examples: []string{
 			`contract-cli api call --channel web --profile contract --as user --output json POST /open-web/web/clm/statistic/contractInfoByTradingParty --data '{"pageNum":1,"pageSize":20}'`,
 			`contract-cli api call --channel web GET /open-web/web/clm/contract/info --query contractId=<id>`,
+			`contract-cli api call --channel open-api --profile contract --as user POST /open-apis/contract/v1/mcp/contracts/search --input-file request.json --output json`,
 		},
 		Notes: []string{
 			"method、path、query/body 和响应映射由业务 Skill 提供；CLI 不发现接口，也不负责编排业务语义。",
-			"只接受相对 /open-web/web/ 路径；大请求体建议使用 --input-file。",
+			"仅接受所选通道的相对路径，不自动切换通道。只发送显式 --query 参数；大请求体建议使用 --input-file。",
 			"Authorization、Cookie、租户/用户和网关可信身份头由 CLI 与网关管理，不能通过 --header 传入。",
 			"HTTP 2xx 不等于业务成功；调用方仍需按业务 Skill 的响应映射判断。",
 		},

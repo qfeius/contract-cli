@@ -60,7 +60,7 @@ CRITICAL — 开始前 MUST 先读取 [../auth/SKILL.md](../auth/SKILL.md)，确
 - 主数据附件下载：读 [../contract-cli-mdm-file/SKILL.md](../contract-cli-mdm-file/SKILL.md)
 - 事件出口 IP：读 [../contract-cli-event/SKILL.md](../contract-cli-event/SKILL.md)
 - 审批矩阵规则表：读 [../contract-cli-rule/SKILL.md](../contract-cli-rule/SKILL.md)
-- 业务 Skill 提供已验证的接口配方，且目标是已授权范围内的 Open Web 页面接口：使用 `api call --channel web` 执行该配方。只有精确路径或接口文档、尚无已验证配方时，明确说明能力缺口，不猜测接口、参数或响应语义；`/open-apis/**` 仍使用对应结构化命令。
+- 优先使用已有结构化命令。业务 Skill 有已验证的接口配方时，先检查 `contract-cli api call --help` 是否支持目标通道。页面接口走 `api call --channel web`，标准开放接口走 `api call --channel open-api`。没有已验证配方或本机版本不支持时说明缺口，不猜测路径、参数或响应语义。
 
 ## 当前已实现模块
 
@@ -119,8 +119,9 @@ CRITICAL — 开始前 MUST 先读取 [../auth/SKILL.md](../auth/SKILL.md)，确
 - 写请求发送后遇超时、断网、连接中断或 5xx 禁止自动重试。
 - 看到“执行结果不确定，请先查询确认”时，必须先用查询命令确认服务端结果，不得直接重复写入。
 
-- `api call --channel web` 已开放为业务 Skill 的通用执行通道；仅支持 user 身份和相对 `/open-web/web/**` 路径，复用 CLI 自身 profile / Device Grant 授权，不接受 `/open-apis/**` 路径或 app 身份。
-- 该通道只执行业务 Skill 已验证的接口配方；接口发现、method/path、query/body、业务成功判断和结果映射由业务 Skill 负责，不能绕过该模块的结构化命令与业务限制。
+- `api call --channel web` 对应 `/open-web/web/**`；`api call --channel open-api` 对应 `/open-apis/**`。仅支持 user，复用当前 profile / Device Grant 授权。路径和通道必须匹配，不自动切换通道，不以 app 或换前缀兜底。
+- 两个通道只执行业务 Skill 已验证的接口配方；method/path、query/body、业务成功判断和结果映射由业务 Skill 负责，不能绕过该模块的结构化命令与业务限制。
+- 示例：`contract-cli api call --channel open-api --as user --profile <profile> POST /open-apis/contract/v1/mcp/contracts/search --input-file request.json --output json`。分页按接口要求回传原始游标，不自行生成网关内部头。HTTP 成功仍要检查业务码，失败保留错误与 trace_id。
 - query 使用可重复的 `--query key=value`，JSON 使用 `--input-file` / `--data`；不会自动补 `user_id_type`。不接受外部 Authorization、Cookie 或可信身份头，不能通过 `--header` 覆盖 CLI 与网关管理的授权和身份。
 - `contract-cli-api-call` 不作为独立 Skill 安装或展示，不发布独立 `SKILL.md`；传输通道可用不代表可隐式加载该目录来猜测接口。
 - `contract/v1/mcp` 这批路径大部分只支持 `--as user`
