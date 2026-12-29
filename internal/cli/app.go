@@ -320,7 +320,7 @@ func (a *App) runConfig(ctx context.Context, args []string) error {
 }
 
 /*
-runConfigAdd 按指定环境发现并保存配置，切换环境时清理原有认证以免串用。
+runConfigAdd 发现并保存生产配置，关键地址变化时清理原有认证以免串用。
 入参 ctx（context.Context）为请求上下文，args（[]string）为命令参数；返回 error。
 */
 func (a *App) runConfigAdd(ctx context.Context, args []string) (err error) {
@@ -339,7 +339,7 @@ func (a *App) runConfigAdd(ctx context.Context, args []string) (err error) {
 	var scopes string
 	var openPlatformURL, authorizationMetadataURL string
 
-	flags.StringVar(&env, "env", "prod", "environment preset")
+	flags.StringVar(&env, "env", productionEnvironment, "environment preset")
 	flags.StringVar(&profileName, "name", defaultProfileName, "profile name")
 	flags.StringVar(&protectedResourceURL, "resource-metadata-url", "", "override protected resource metadata URL")
 	flags.StringVar(&redirectURL, "redirect-url", "", "OAuth redirect URL")
@@ -816,14 +816,11 @@ func (a *App) providerFor(identity config.IdentityKind) authProvider {
 	}
 }
 
-/*
-resolveEnvironment 从固定环境地址生成配置预设，四个环境共用 OAuth 协议及客户端参数。
-入参 name（string）为 prod/dev/test/blue 环境名；返回 environmentPreset 为配置默认值，error 为不支持的环境错误。
-*/
+// Use the same production origins for new profiles and existing credentials.
 func resolveEnvironment(name string) (environmentPreset, error) {
 	openOrigin, accountOrigin, supported := profileOrigins(config.Profile{Environment: name})
 	if !supported {
-		return environmentPreset{}, fmt.Errorf("unsupported environment %q; supported environments: prod, dev, test, blue", name)
+		return environmentPreset{}, fmt.Errorf("unsupported environment %q; supported environments: %s", name, productionEnvironment)
 	}
 	return environmentPreset{
 		OpenPlatformBaseURL:            openOrigin,

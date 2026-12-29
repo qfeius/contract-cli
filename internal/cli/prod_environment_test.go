@@ -15,19 +15,15 @@ import (
 	"cn.qfei/contract-cli/internal/openplatform"
 )
 
-/*
-TestLoadDeviceAwareProfileAcceptsTestProfile 验证 test 配置可通过环境与凭据校验。
-入参 t（*testing.T）为测试上下文；无返回值，断言配置保留 test 地址。
-*/
-func TestLoadDeviceAwareProfileAcceptsTestProfile(t *testing.T) {
+func TestLoadDeviceAwareProfileRejectsTestProfile(t *testing.T) {
 	store := config.NewStore(t.TempDir())
 	if err := store.UpsertProfile(validTestProfile(), true); err != nil {
 		t.Fatal(err)
 	}
-	app := New(Options{Store: store, CredentialStore: &deviceMemoryCredentialStore{values: map[string]credential.DeviceCredential{}}})
+	app := New(Options{Store: store})
 
-	profile, err := app.loadDeviceAwareProfile("contract")
-	if err != nil || profile.Environment != "test" || profile.OpenPlatformBaseURL != "https://test-open.qtech.cn" {
+	_, err := app.loadDeviceAwareProfile("contract")
+	if err == nil || err.Error() != productionProfileErrorMessage("contract") {
 		t.Fatalf("load profile error = %v", err)
 	}
 }
@@ -80,11 +76,7 @@ func TestLoadDeviceAwareProfileRejectsUnsupportedProfileAndMismatchedEndpoints(t
 	}
 }
 
-/*
-TestOpenPlatformContextAcceptsTestProfile 验证 app 请求上下文使用 test 的地址与 Token。
-入参 t（*testing.T）为测试上下文；无返回值，断言请求不会落到 prod。
-*/
-func TestOpenPlatformContextAcceptsTestProfile(t *testing.T) {
+func TestOpenPlatformContextRejectsTestProfile(t *testing.T) {
 	store := config.NewStore(t.TempDir())
 	profile := validTestProfile()
 	profile.DefaultIdentity = config.IdentityApp
@@ -92,24 +84,20 @@ func TestOpenPlatformContextAcceptsTestProfile(t *testing.T) {
 	if err := store.UpsertProfile(profile, true); err != nil {
 		t.Fatal(err)
 	}
-	app := New(Options{Store: store, Secrets: config.NewSecretsStore(t.TempDir()), CredentialStore: &deviceMemoryCredentialStore{values: map[string]credential.DeviceCredential{}}})
+	app := New(Options{Store: store, Secrets: config.NewSecretsStore(t.TempDir())})
 
-	_, requestContext, err := app.openPlatformClientAndContext(
+	_, _, err := app.openPlatformClientAndContext(
 		"contract",
 		"app",
 		"/open-apis/contract/v1/mcp/contracts/search",
 		openplatform.IdentityPolicyAny,
 	)
-	if err != nil || requestContext.BaseURL != "https://test-open.qtech.cn" || requestContext.AccessToken != "test-app-token" {
+	if err == nil || err.Error() != productionProfileErrorMessage("contract") {
 		t.Fatalf("open platform context error = %v", err)
 	}
 }
 
-/*
-TestDeviceProfileRecoveryAcceptsTestSnapshot 验证同环境 Device 快照可以恢复 test 配置。
-入参 t（*testing.T）为测试上下文；无返回值，断言快照按原环境保存。
-*/
-func TestDeviceProfileRecoveryAcceptsTestSnapshot(t *testing.T) {
+func TestDeviceProfileRecoveryRejectsTestSnapshot(t *testing.T) {
 	credentials := &deviceMemoryCredentialStore{values: map[string]credential.DeviceCredential{
 		"contract": {DeviceProfile: snapshotDeviceProfile(validTestProfile())},
 	}}
@@ -124,12 +112,12 @@ func TestDeviceProfileRecoveryAcceptsTestSnapshot(t *testing.T) {
 		},
 	})
 
-	profile, err := app.loadDeviceAwareProfile("contract")
-	if err != nil || profile.Environment != "test" {
+	_, err := app.loadDeviceAwareProfile("contract")
+	if err == nil || err.Error() != productionProfileErrorMessage("contract") {
 		t.Fatalf("profile recovery error = %v", err)
 	}
-	if _, found, lookupErr := store.LookupProfile("contract"); lookupErr != nil || !found {
-		t.Fatalf("test snapshot was not restored, found=%v err=%v", found, lookupErr)
+	if _, found, lookupErr := store.LookupProfile("contract"); lookupErr != nil || found {
+		t.Fatalf("rejected test snapshot was restored, found=%v err=%v", found, lookupErr)
 	}
 }
 
@@ -336,11 +324,7 @@ func TestConfigAddRejectsNonProductionMetadataOverrideBeforeNetworkRequest(t *te
 	}
 }
 
-/*
-TestHTTPClientAllowsSupportedEnvironmentAddresses 验证传输层放行三个非生产环境的业务和账号服务。
-入参 t（*testing.T）为测试上下文；无返回值，断言每个请求均到达模拟传输层。
-*/
-func TestHTTPClientAllowsSupportedEnvironmentAddresses(t *testing.T) {
+func TestHTTPClientRejectsKnownNonProductionServiceAddresses(t *testing.T) {
 	requestCount := 0
 	app := New(Options{
 		Store: config.NewStore(t.TempDir()),
@@ -354,6 +338,7 @@ func TestHTTPClientAllowsSupportedEnvironmentAddresses(t *testing.T) {
 		"https://test-open.qtech.cn/api", "https://test-myaccount.qtech.cn/device",
 		"https://dev-open.qtech.cn/api", "https://dev-myaccount.qtech.cn/device",
 		"https://open-b.qfei.cn/api", "https://myaccount-b.qfei.cn/device",
+		"https://TEST-OPEN.QTECH.CN:443/api", "https://test-open.qtech.cn./api",
 	} {
 		request, err := http.NewRequest(http.MethodGet, rawURL, nil)
 		if err != nil {
@@ -363,12 +348,12 @@ func TestHTTPClientAllowsSupportedEnvironmentAddresses(t *testing.T) {
 		if response != nil {
 			_ = response.Body.Close()
 		}
-		if err != nil {
+		if err == nil {
 			t.Fatalf("request %s error = %v", rawURL, err)
 		}
 	}
-	if requestCount != 6 {
-		t.Fatalf("request count = %d, want 6", requestCount)
+	if requestCount != 0 {
+		t.Fatalf("request count = %d, want 0", requestCount)
 	}
 }
 
@@ -419,7 +404,7 @@ productionProfileErrorMessage 返回测试断言用的环境端点错误文本�
 入参 profileName（string）为配置名；返回 string 错误文本。
 */
 func productionProfileErrorMessage(profileName string) string {
-	return fmt.Sprintf("profile %q has unsupported or mismatched environment endpoints; re-run `contract-cli config add --env <prod|dev|test|blue> --name %q` for the intended environment and authorize again", profileName, profileName)
+	return fmt.Sprintf("profile %q has unsupported or mismatched environment endpoints; re-run `contract-cli config add --env prod --name %q` and authorize again", profileName, profileName)
 }
 
 type productionRoundTripFunc func(*http.Request) (*http.Response, error)

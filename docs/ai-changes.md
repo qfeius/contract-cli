@@ -1,3 +1,8 @@
+## 2026-12-28 - 恢复正式版仅支持 prod
+- 范围：配置预设、旧 profile 和 Device 快照校验、网络保护、CLI 帮助与命令参考、授权及相关业务 Skill。
+- 决策：沿用此前的生产端点校验，拒绝非生产预设、旧配置和混用地址，不自动切到生产；保留附件创建、审批驳回及通用 Open API。
+- 回归：覆盖配置发现前拒绝、凭据隔离、构建参数、Skill 和 npm 隔离安装后的实际命令，避免仅修正文档。
+
 ## 2026-12-24 - 限制 api call 的 HTTP 重定向
 - 范围：internal/cli/api_command.go、api_open_api_test.go、internal/openplatform/client.go、命令参考。
 - 决策：仅通用调用使用独立的跳转检查。写请求不跟随跳转；GET/HEAD 逐跳校验来源与通道并保留原客户端限制。

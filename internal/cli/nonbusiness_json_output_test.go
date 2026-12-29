@@ -150,7 +150,7 @@ TestNonBusinessExplicitJSONRejectsUnsupportedPresets 验证未知环境的 JSON 
 */
 func TestNonBusinessExplicitJSONRejectsUnsupportedPresets(t *testing.T) {
 	t.Parallel()
-	for _, environment := range []string{"qa", "staging"} {
+	for _, environment := range []string{"dev", "test", "blue", "qa", "staging"} {
 		for _, profile := range []string{"contract", "blocked"} {
 			t.Run(environment+"/"+profile, func(t *testing.T) {
 				t.Parallel()
