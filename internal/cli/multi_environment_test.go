@@ -13,40 +13,22 @@ import (
 	"cn.qfei/contract-cli/internal/credential"
 )
 
-// 环境地址独立于实现声明，用于验证配置发现、授权和业务请求都命中用户选择的目标。
-var supportedEnvironmentTargets = []struct{ name, api, account string }{
-	{"prod", "https://open.qfei.cn", "https://myaccount.qfei.cn"},
-	{"dev", "https://dev-open.qtech.cn", "https://dev-myaccount.qtech.cn"},
-	{"test", "https://test-open.qtech.cn", "https://test-myaccount.qtech.cn"},
-	{"blue", "https://open-b.qfei.cn", "https://myaccount-b.qfei.cn"},
-}
-
-/*
-supportedEnvironmentTestProfile 构造没有认证状态的指定环境配置，供环境切换和恢复测试使用。
-入参 t（*testing.T）为测试上下文，environment（string）为受支持环境名；返回 config.Profile 为完整配置。
-*/
-func supportedEnvironmentTestProfile(t *testing.T, environment string) config.Profile {
-	t.Helper()
-	for _, target := range supportedEnvironmentTargets {
-		if target.name == environment {
-			profile := legacyNonProductionProfile(t, environment, target.api, target.account)
-			profile.Name = "contract"
-			profile.DefaultIdentity = config.IdentityUser
-			profile.Identities.App = config.AppIdentity{}
-			return profile
-		}
-	}
-	t.Fatalf("unsupported test environment %q", environment)
-	return config.Profile{}
-}
-
-/*
-TestSupportedEnvironmentsAuthorizeAndQuery 验证四环境的配置发现、Device 授权、app 登录和业务请求全链路。
-入参 t（*testing.T）为测试上下文；无返回值，使用模拟服务并断言目标地址、身份与快照恢复。
-*/
-func TestSupportedEnvironmentsAuthorizeAndQuery(t *testing.T) {
-	for _, target := range supportedEnvironmentTargets {
+func TestReleaseEnvironmentPolicy(t *testing.T) {
+	for _, target := range []struct{ name, api, account string }{
+		{"prod", "https://open.qfei.cn", "https://myaccount.qfei.cn"},
+		{"dev", "https://dev-open.qtech.cn", "https://dev-myaccount.qtech.cn"},
+		{"test", "https://test-open.qtech.cn", "https://test-myaccount.qtech.cn"},
+		{"blue", "https://open-b.qfei.cn", "https://myaccount-b.qfei.cn"},
+	} {
 		t.Run(target.name, func(t *testing.T) {
+			if target.name != "prod" {
+				// Even a self-consistent legacy profile must not authorize a non-production request.
+				profile := legacyNonProductionProfile(t, target.name, target.api, target.account)
+				if err := validateProductionProfile(profile); err == nil {
+					t.Fatalf("accepted legacy %s profile", target.name)
+				}
+				return
+			}
 			store := config.NewStore(t.TempDir())
 			credentials := &deviceMemoryCredentialStore{values: map[string]credential.DeviceCredential{}}
 			profileName := "contract-" + target.name

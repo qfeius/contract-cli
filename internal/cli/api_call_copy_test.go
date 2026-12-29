@@ -74,6 +74,31 @@ func assertNoDisabledAPICallGuidance(t *testing.T, content string) {
 	}
 }
 
+func TestAPICallContractSearchExamplesSpecifyUserIDType(t *testing.T) {
+	t.Parallel()
+	var output bytes.Buffer
+	app := cli.New(cli.Options{Stdout: &output, Stderr: &bytes.Buffer{}, Store: config.NewStore(t.TempDir())})
+	if err := app.Run(context.Background(), []string{"api", "call", "--help"}); err != nil {
+		t.Fatal(err)
+	}
+	const example = "POST /open-apis/contract/v1/mcp/contracts/search --query user_id_type=user_id"
+	if !strings.Contains(output.String(), example) {
+		t.Errorf("api call --help: missing %q", example)
+	}
+	for _, path := range []string{
+		"skills/contract-cli-shared/SKILL.md",
+		"skills/contract-cli-api-call/references/commands.md",
+		"docs/cli-command-reference.md",
+		"docs/cli-command-design.md",
+		"docs/cli-test-plan.md",
+	} {
+		content := readTextFile(t, filepath.Join("..", "..", filepath.FromSlash(path)))
+		if !strings.Contains(content, example) {
+			t.Errorf("%s: missing %q", path, example)
+		}
+	}
+}
+
 func TestSharedAPICallGuidanceKeepsVerifiedRecipeBoundary(t *testing.T) {
 	t.Parallel()
 	content := readTextFile(t, filepath.Join("..", "..", "skills", "contract-cli-shared", "SKILL.md"))

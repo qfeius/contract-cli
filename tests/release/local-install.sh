@@ -91,6 +91,14 @@ env \
   npm install -g "$PACKAGE_FILE" --prefix "$PREFIX_DIR"
 
 "$PREFIX_DIR/bin/contract-cli" --version | grep -q "contract-cli version"
+# Exercise the installed CLI, not just help. The invalid origin prevents discovery if a preset returns.
+for environment in dev test blue; do
+  if output=$("$PREFIX_DIR/bin/contract-cli" config add --env "$environment" --resource-metadata-url https://metadata.invalid 2>&1) ||
+     [[ "$output" != *"unsupported environment \"$environment\"; supported environments: prod"* ]]; then
+    echo "installed CLI did not reject the $environment preset before discovery" >&2
+    exit 1
+  fi
+done
 SKILLS_LIST="$($PREFIX_DIR/bin/contract-cli skills list)"
 printf '%s\n' "$SKILLS_LIST" | grep -Fq "contract-cli-contract"
 "$PREFIX_DIR/bin/contract-cli-setup" --target "$CODEX_SKILLS_DIR"

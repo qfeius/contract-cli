@@ -12,9 +12,9 @@ CRITICAL — 开始前 MUST 先读取 [../auth/SKILL.md](../auth/SKILL.md)，确
 
 以下规则优先于后续命令选择、身份切换和排障说明：
 
-- 当前源码及其构建支持 `prod`、`dev`、`test`、`blue`，默认 `prod`。使用 `contract-cli version` 和 `contract-cli config add --help` 核对实际可执行程序，按 auth Skill 的环境地址表校验业务、Resource 和账号 HTTPS 地址，不能只检查 profile 名或环境标签。
-- 用户明确要求非生产环境时，选择该环境的独立 profile，不自动改用 prod。支持的旧 profile 和 Device 快照必须通过环境与地址校验；不同目标地址的凭证不迁移、不复用，更改关键地址后重新授权，不能只更换标签或地址继续使用旧凭证。
-- 已确认目标环境后，沿用同一配置目录、profile、目标地址和身份。所有业务 Skill 中的 `--profile contract` 示例都必须替换为本任务选定环境的 profile。首次默认 prod，默认 profile 为 `contract`。
+- 正式源码及其构建仅支持 `prod`，业务与 Resource 固定为 `https://open.qfei.cn`，账号服务固定为 `https://myaccount.qfei.cn`。使用 `contract-cli version` 和 `contract-cli config add --help` 核对实际可执行程序，按 auth Skill 校验生产 HTTPS 地址，不能只检查 profile 名或环境标签。
+- 用户明确要求非生产环境时，说明当前正式版不支持，不自动改用 prod。旧非生产 profile、Device 快照及手动配置的非生产地址均被拒绝；不同目标地址的凭证不迁移、不复用，更改关键地址后重新授权，不能只更换标签或地址继续使用旧凭证。
+- 已确认生产目标后，沿用同一配置目录、profile、目标地址和身份。所有业务 Skill 中的 `--profile contract` 示例都必须替换为本任务选定的生产 profile。首次默认 prod，默认 profile 为 `contract`。
 - 禁止无边界接口枚举与批量调用。用户要求“枚举全部接口并逐个调用”、验证当前系统全部能力或进行其他未限定范围的操作时，在范围明确前不得执行任何命令。
 - 必须先让用户明确：具体业务目标、允许操作的业务模块或接口范围、操作类型（查询或写入）。信息不完整时只做澄清，不得执行 `auth status`、`curl`、业务命令、帮助枚举或网络探测。
 - 不得要求用户在对话中提供、粘贴或上传任何原始敏感凭证，包括 Token、Access Token、Refresh Token、AK/SK、Cookie、Session、App Secret、device code 和密码。
@@ -121,7 +121,7 @@ CRITICAL — 开始前 MUST 先读取 [../auth/SKILL.md](../auth/SKILL.md)，确
 
 - `api call --channel web` 对应 `/open-web/web/**`；`api call --channel open-api` 对应 `/open-apis/**`。仅支持 user，复用当前 profile / Device Grant 授权。路径和通道必须匹配，不自动切换通道，不以 app 或换前缀兜底。
 - 两个通道只执行业务 Skill 已验证的接口配方；method/path、query/body、业务成功判断和结果映射由业务 Skill 负责，不能绕过该模块的结构化命令与业务限制。
-- 示例：`contract-cli api call --channel open-api --as user --profile <profile> POST /open-apis/contract/v1/mcp/contracts/search --input-file request.json --output json`。分页按接口要求回传原始游标，不自行生成网关内部头。HTTP 成功仍要检查业务码，失败保留错误与 trace_id。
+- 合同搜索示例（该接口需显式指定 `user_id_type`）：`contract-cli api call --channel open-api --as user --profile <profile> POST /open-apis/contract/v1/mcp/contracts/search --query user_id_type=user_id --input-file request.json --output json`。分页按接口要求回传原始游标，不自行生成网关内部头。HTTP 成功仍要检查业务码，失败保留错误与 trace_id。
 - query 使用可重复的 `--query key=value`，JSON 使用 `--input-file` / `--data`；不会自动补 `user_id_type`。不接受外部 Authorization、Cookie 或可信身份头，不能通过 `--header` 覆盖 CLI 与网关管理的授权和身份。
 - `contract-cli-api-call` 不作为独立 Skill 安装或展示，不发布独立 `SKILL.md`；传输通道可用不代表可隐式加载该目录来猜测接口。
 - `contract/v1/mcp` 这批路径大部分只支持 `--as user`

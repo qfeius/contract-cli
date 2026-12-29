@@ -196,7 +196,7 @@ func renderHelpFlags(writer io.Writer, flags []helpFlag) error {
 }
 
 /*
-helpRegistry 构造本地命令帮助，环境入口与四个内置预设一致。
+helpRegistry 构造本地命令帮助，环境入口始终只展示 prod。
 无入参；返回 map[string]helpTopic 为命令路径到帮助主题的映射。
 */
 func helpRegistry() map[string]helpTopic {
@@ -302,7 +302,7 @@ func addAPIHelp(registry map[string]helpTopic) {
 		Examples: []string{
 			`contract-cli api call --channel web --profile contract --as user --output json POST /open-web/web/clm/statistic/contractInfoByTradingParty --data '{"pageNum":1,"pageSize":20}'`,
 			`contract-cli api call --channel web GET /open-web/web/clm/contract/info --query contractId=<id>`,
-			`contract-cli api call --channel open-api --profile contract --as user POST /open-apis/contract/v1/mcp/contracts/search --input-file request.json --output json`,
+			`contract-cli api call --channel open-api --profile contract --as user POST /open-apis/contract/v1/mcp/contracts/search --query user_id_type=user_id --input-file request.json --output json`,
 		},
 		Notes: []string{
 			"method、path、query/body 和响应映射由业务 Skill 提供；CLI 不发现接口，也不负责编排业务语义。",
@@ -347,7 +347,7 @@ func addEnvironmentHelp(registry map[string]helpTopic) {
 }
 
 /*
-addConfigHelp 注册 profile 配置命令帮助，展示四个内置环境并保留 prod 默认值。
+addConfigHelp 注册 profile 配置命令帮助，只展示当前可用的 prod 预设。
 入参 registry（map[string]helpTopic）为帮助主题表；无返回值。
 */
 func addConfigHelp(registry map[string]helpTopic) {
@@ -363,10 +363,10 @@ func addConfigHelp(registry map[string]helpTopic) {
 		Summary: "初始化或更新 profile，并写入开放平台、user OAuth 和 app token endpoint 配置。",
 		Usage:   []string{"contract-cli config add [flags]"},
 		Flags: []helpFlag{
-			{"--env <prod|dev|test|blue>", "环境预设；支持 prod、dev、test、blue，默认 prod"},
+			{"--env <prod>", "环境预设；仅支持 prod，默认 prod"},
 			{"--name <profile>", "profile 名称，默认 contract"},
-			{"--open-platform-base-url <url>", "显式指定业务基址，必须匹配 --env 所选环境的业务根地址"},
-			{"--authorization-server-metadata-url <url>", "显式指定授权元数据地址，必须与 --env 所选环境的账号服务同源"},
+			{"--open-platform-base-url <url>", "显式指定业务基址，仅接受生产根地址 https://open.qfei.cn"},
+			{"--authorization-server-metadata-url <url>", "显式指定授权元数据地址，仅接受 https://myaccount.qfei.cn 同源地址"},
 			{"--resource-metadata-url <url>", "覆盖 protected resource metadata 地址"},
 			{"--redirect-url <url>", "覆盖 OAuth callback 地址"},
 			{"--scope <scopes>", "覆盖默认 OAuth scopes，多个 scope 用空格分隔"},
@@ -374,18 +374,10 @@ func addConfigHelp(registry map[string]helpTopic) {
 		},
 		Examples: []string{
 			"contract-cli config add --env prod --name contract",
-			"contract-cli config add --env dev --name contract-dev",
-			"contract-cli config add --env test --name contract-test",
-			"contract-cli config add --env blue --name contract-blue",
 		},
-		Notes: []string{"后续授权和业务命令用 --profile 选择同一环境；同名 profile 切换环境或关键地址后必须重新授权。"},
 	}
 }
 
-/*
-addAuthHelp 注册个人和应用授权帮助，所有命令沿用用户选定环境的 profile。
-入参 registry（map[string]helpTopic）为帮助主题表；无返回值。
-*/
 func addAuthHelp(registry map[string]helpTopic) {
 	registry["auth"] = helpTopic{
 		Name:  "auth",
@@ -405,7 +397,7 @@ func addAuthHelp(registry map[string]helpTopic) {
 		Summary: "供连接器调度的 Device Grant 登录：输出授权链接并按间隔主动查询，不使用浏览器回调。",
 		Usage:   []string{"contract-cli auth device-login [flags]"},
 		Flags: []helpFlag{
-			{"--profile <name>", "固定使用选定环境的 profile"},
+			{"--profile <name>", "固定使用选定的生产 profile"},
 			{"--timeout <duration>", "最大等待时间，默认及上限为 5m"},
 			{"--restart", "仅在用户明确确认后替换旧 Device 会话"},
 		},

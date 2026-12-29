@@ -394,13 +394,13 @@ func TestHelpRequestsRenderExpectedTopics(t *testing.T) {
 			args: []string{"config", "add", "--help"},
 			contains: []string{
 				"config add",
-				"--env <prod|dev|test|blue>",
-				"支持 prod、dev、test、blue，默认 prod",
+				"--env <prod>",
+				"仅支持 prod，默认 prod",
 				"--name <profile>",
 				"默认 contract",
 				"contract-cli config add --env prod --name contract",
 			},
-			notContains: []string{"--env <dev|prod>", "--env <prod|dev>", "仅支持 prod"},
+			notContains: []string{"--env <dev|prod>", "--env <prod|dev>", "--env dev", "test", "blue"},
 		},
 		{
 			name: "update check production example",

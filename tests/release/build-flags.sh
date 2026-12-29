@@ -11,11 +11,11 @@ grep -q "go build" "$ROOT_DIR/tests/release/local-install.sh"
 grep -q -- "-trimpath" "$ROOT_DIR/tests/release/local-install.sh"
 grep -q "go install -trimpath" "$ROOT_DIR/Makefile"
 
-# 四环境是源码能力，默认构建、旧链接参数和 dev 标签应提供相同入口。
+# 正式构建仅支持 prod，旧链接参数和 dev 标签不能开启其他环境。
 DEFAULT_HELP_OUTPUT="$(cd "$ROOT_DIR" && go run ./cmd/contract-cli config add --help)"
 LEGACY_HELP_OUTPUT="$(cd "$ROOT_DIR" && go run -ldflags '-X cn.qfei/contract-cli/internal/cli.testBuild=true' ./cmd/contract-cli config add --help)"
-if [[ "$DEFAULT_HELP_OUTPUT" != *"--env <prod|dev|test|blue>"* || "$DEFAULT_HELP_OUTPUT" != *"默认 prod"* || "$LEGACY_HELP_OUTPUT" != "$DEFAULT_HELP_OUTPUT" ]]; then
-  echo "default and legacy builds must expose all four environments with prod as default" >&2
+if [[ "$DEFAULT_HELP_OUTPUT" != *"--env <prod>"* || "$DEFAULT_HELP_OUTPUT" != *"仅支持 prod，默认 prod"* || "$LEGACY_HELP_OUTPUT" != "$DEFAULT_HELP_OUTPUT" ]]; then
+  echo "default and legacy builds must support only prod" >&2
   exit 1
 fi
 
