@@ -302,7 +302,7 @@ func addAPIHelp(registry map[string]helpTopic) {
 		Examples: []string{
 			`contract-cli api call --channel web --profile contract --as user --output json POST /open-web/web/clm/statistic/contractInfoByTradingParty --data '{"pageNum":1,"pageSize":20}'`,
 			`contract-cli api call --channel web GET /open-web/web/clm/contract/info --query contractId=<id>`,
-			`contract-cli api call --channel open-api --profile contract --as user POST /open-apis/contract/v1/mcp/contracts/search --input-file request.json --output json`,
+			`contract-cli api call --channel open-api --profile contract --as user POST /open-apis/contract/v1/mcp/contracts/search --query user_id_type=user_id --input-file request.json --output json`,
 		},
 		Notes: []string{
 			"method、path、query/body 和响应映射由业务 Skill 提供；CLI 不发现接口，也不负责编排业务语义。",

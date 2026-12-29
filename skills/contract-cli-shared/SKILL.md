@@ -121,7 +121,7 @@ CRITICAL — 开始前 MUST 先读取 [../auth/SKILL.md](../auth/SKILL.md)，确
 
 - `api call --channel web` 对应 `/open-web/web/**`；`api call --channel open-api` 对应 `/open-apis/**`。仅支持 user，复用当前 profile / Device Grant 授权。路径和通道必须匹配，不自动切换通道，不以 app 或换前缀兜底。
 - 两个通道只执行业务 Skill 已验证的接口配方；method/path、query/body、业务成功判断和结果映射由业务 Skill 负责，不能绕过该模块的结构化命令与业务限制。
-- 示例：`contract-cli api call --channel open-api --as user --profile <profile> POST /open-apis/contract/v1/mcp/contracts/search --input-file request.json --output json`。分页按接口要求回传原始游标，不自行生成网关内部头。HTTP 成功仍要检查业务码，失败保留错误与 trace_id。
+- 合同搜索示例（该接口需显式指定 `user_id_type`）：`contract-cli api call --channel open-api --as user --profile <profile> POST /open-apis/contract/v1/mcp/contracts/search --query user_id_type=user_id --input-file request.json --output json`。分页按接口要求回传原始游标，不自行生成网关内部头。HTTP 成功仍要检查业务码，失败保留错误与 trace_id。
 - query 使用可重复的 `--query key=value`，JSON 使用 `--input-file` / `--data`；不会自动补 `user_id_type`。不接受外部 Authorization、Cookie 或可信身份头，不能通过 `--header` 覆盖 CLI 与网关管理的授权和身份。
 - `contract-cli-api-call` 不作为独立 Skill 安装或展示，不发布独立 `SKILL.md`；传输通道可用不代表可隐式加载该目录来猜测接口。
 - `contract/v1/mcp` 这批路径大部分只支持 `--as user`

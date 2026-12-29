@@ -510,7 +510,7 @@ contract-cli api call \
   --data '{"pageNum":1,"pageSize":20}'
 
 contract-cli api call --channel open-api --profile contract --as user \
-  POST /open-apis/contract/v1/mcp/contracts/search \
+  POST /open-apis/contract/v1/mcp/contracts/search --query user_id_type=user_id \
   --input-file request.json --output json
 ```
 

@@ -1204,7 +1204,7 @@ GET /open-apis/contract/v1/mcp/config/config_list
 
 ```bash
 contract-cli api call --channel web GET /open-web/web/clm/employee/info --profile "$PROFILE" --as user --output json
-contract-cli api call --channel open-api POST /open-apis/contract/v1/mcp/contracts/search --profile "$PROFILE" --as user --input-file request.json --output json
+contract-cli api call --channel open-api POST /open-apis/contract/v1/mcp/contracts/search --query user_id_type=user_id --profile "$PROFILE" --as user --input-file request.json --output json
 ```
 
 预期结果：

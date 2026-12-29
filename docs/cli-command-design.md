@@ -64,7 +64,7 @@
 ```bash
 contract-cli contract get 7023646046559404327
 contract-cli contract create --input-file contract.json
-contract-cli api call --channel open-api --as user POST /open-apis/contract/v1/mcp/contracts/search --input-file contract-search.json
+contract-cli api call --channel open-api --as user POST /open-apis/contract/v1/mcp/contracts/search --query user_id_type=user_id --input-file contract-search.json
 ```
 
 ### 3.3 输出规则
@@ -628,7 +628,7 @@ contract-cli rule table release TABLE001
 
 ```bash
 contract-cli api call --channel open-api --as user GET /open-apis/contract/v1/mcp/departments
-contract-cli api call --channel open-api --as user POST /open-apis/contract/v1/mcp/contracts/search --input-file contract-search.json
+contract-cli api call --channel open-api --as user POST /open-apis/contract/v1/mcp/contracts/search --query user_id_type=user_id --input-file contract-search.json
 ```
 
 设计说明：

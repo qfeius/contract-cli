@@ -14,7 +14,7 @@ contract-cli api call \
   --data '<JSON>'
 
 contract-cli api call --channel open-api --as user --profile contract \
-  POST /open-apis/contract/v1/mcp/contracts/search \
+  POST /open-apis/contract/v1/mcp/contracts/search --query user_id_type=user_id \
   --input-file request.json --output json
 ```
 
