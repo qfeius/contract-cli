@@ -1,0 +1,6 @@
+interface:
+  display_name: "协商转办"
+  short_description: "按合同或条件查询可转办协商，核对接收人并确认清单后逐份转办"
+  default_prompt: "请用 $contract-cooperation-transfer 查找我可转办的合同协商，并在转办前列出清单让我确认。"
+policy:
+  allow_implicit_invocation: true
