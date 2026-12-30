@@ -20,13 +20,14 @@ test("only GitHub Actions publishes; local build and test packaging remain", () 
   }
 });
 
-test("only release PRs run the full checks; branch pushes do not trigger a run", () => {
+test("release PRs require Linux and Windows only; branch pushes do not trigger a run", () => {
   assert.match(workflow, /^on:\s+pull_request:\s+branches: \[release\]\s+push:\s+tags: \["v\*"\]\s+permissions:/m);
   const checks = workflow.slice(workflow.indexOf("  checks:"), workflow.indexOf("  publish:"));
   for (const job of ["checks", "windows-security"]) {
     assert.ok(checks.includes("  " + job + ":\n    if: github.event_name == 'pull_request'\n"), job);
   }
-  assert.match(checks, /os: \[ubuntu-latest, macos-latest\]/);
+  assert.deepEqual([...checks.matchAll(/runs-on: (\S+)/g)].map(match => match[1]), ["ubuntu-latest", "windows-latest"]);
+  assert.doesNotMatch(workflow, /macos|matrix:|workflow_call|labeled/i);
   assert.match(checks, /runs-on: windows-latest/);
   assert.match(checks, /name: Windows npm installation regression\s+run: node --test scripts\/install.test.js/);
   assert.match(checks, /run: go test -timeout 3m .*TestSaveDialog/);
@@ -34,6 +35,15 @@ test("only release PRs run the full checks; branch pushes do not trigger a run",
   assert.match(checks, /name: Install pinned linter\s+env:\s+GOTOOLCHAIN: auto\s+run: go install/);
   assert.match(checks, /golangci-lint run --enable=exhaustive/);
   assert.doesNotMatch(checks, /: write|npm publish|release-metadata\.js/);
+});
+
+test("macOS tests run separately only when explicitly requested on a release PR", () => {
+  const mac = read(".github/workflows/macos.yml");
+  assert.match(mac, /^on:\s+pull_request:\s+branches: \[release\]\s+types: \[labeled\]\s+permissions:\s+contents: read\s+jobs:/m);
+  assert.match(mac, /if: github\.event\.label\.name == 'ci:macos'\s+runs-on: macos-latest/);
+  assert.match(mac, /run: make release-check/);
+  assert.match(mac, /run: golangci-lint run --enable=exhaustive/);
+  assert.doesNotMatch(mac, /: write|secrets\.|npm publish|release-source\.js|pull_request_target/);
 });
 
 test("tag publication does not depend on skipped jobs or rerun PR tests", () => {

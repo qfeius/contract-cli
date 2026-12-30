@@ -1,0 +1,30 @@
+name: Optional macOS checks
+
+on:
+  pull_request:
+    branches: [release]
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    if: github.event.label.name == 'ci:macos'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Test and verify installation
+        run: make release-check
+      - name: Install pinned linter
+        env:
+          GOTOOLCHAIN: auto
+        run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2
+      - name: Lint
+        run: golangci-lint run --enable=exhaustive ./...
