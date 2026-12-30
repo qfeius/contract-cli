@@ -1,3 +1,9 @@
+## 2026-12-30 - PR 完整检查，版本标签直接发布
+- 范围：.github/workflows/release.yml、scripts/release-source.js、tests/release/workflow.test.js 及发布和 npm 授权说明。
+- 仅面向 release 的 PR 跑三平台检查，去掉分支 push 触发；主仓版本标签独立进入 publish，不依赖跳过的任务。
+- 校验标签来源及已合入 PR 的最终开发提交检查结果，保留 GoReleaser、六平台产物校验及 npm OIDC 发布顺序。
+- 回归：覆盖触发条件、权限、来源不符、检查未通过及 fork PR 记录；以历史发布提交只读验证。
+
 ## 2026-12-29 - 补齐 Open API 合同搜索示例的用户 ID 类型
 - 范围：CLI Help、共享 Skill、API 调用参考、命令参考、命令设计及测试计划。
 - 决策：仅合同搜索示例显式传入 `--query user_id_type=user_id`，通用 `api call` 仍只发送调用方提供的查询参数。
