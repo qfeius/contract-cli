@@ -1,3 +1,9 @@
+## 2026-12-30 - macOS 检查改为按需触发
+- 范围：.github/workflows/release.yml、macos.yml、tests/release/workflow.test.js 及发布和 npm 授权说明。
+- release PR 自动执行 Linux 和 Windows 检查；添加 ci:macos 标签才运行独立只读的 macOS 测试和 lint。
+- 发布来源仍只校验 release.yml，保留 Tag 发布流程和六平台资产，避免 macOS 资源排队阻断发版。
+- 回归：检查默认任务、标签触发条件、权限隔离和发布入口。
+
 ## 2026-12-30 - 新增协商转办和协商效率统计 Skill
 - 来源：原开发分支 contract-cooperation-transfer（258db9d）和 zhishu-cooperation-efficiency（ff34c90）。
 - 转办先展示清单并等待确认，逐份办理并核对；效率统计通过个人 Open API 只读查询角色授权范围内的记录。
