@@ -4,7 +4,6 @@ on:
   pull_request:
     branches: [release]
   push:
-    branches: [release]
     tags: ["v*"]
 
 permissions:
@@ -16,6 +15,7 @@ env:
 
 jobs:
   checks:
+    if: github.event_name == 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -29,9 +29,6 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - name: Validate tag
-        if: github.ref_type == 'tag'
-        run: node scripts/release-metadata.js "$GITHUB_REF_NAME"
       - name: Test and verify installation
         run: make release-check
       - name: Install pinned linter
@@ -42,6 +39,7 @@ jobs:
         run: golangci-lint run --enable=exhaustive ./...
 
   windows-security:
+    if: github.event_name == 'pull_request'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
@@ -57,10 +55,11 @@ jobs:
         run: go test -timeout 3m ./internal/cli ./internal/openplatform ./internal/config ./internal/credential ./internal/privatefile -run "TestSaveDialog|TestRuleRowDeleteRejectsDotID|TestAPIWebCall|TestClientRejectsUnsafePaths|TestClientCannotWeakenRouteIdentityPolicy|TestClientPreservesSafeEncodedIDs|TestClientUsesDecodedRuleRoute|TestPreAudit|TestRequestNotSent|TestAppDownloadsPreserveFilesOnFailure|TestLogRedaction|TestStream|TestAppSearchPOSTs|TestDefaultCommandInput|TestDefaultInjectedCommand|TestTaskCredentials|TestTaskStoreDoesNotImport|TestConcurrentTaskKey|TestTaskPrivateState|TestPrivate|TestFailedReplacement|TestAuthenticationReset|TestConfigRecreation|TestDeviceProfileRecoveryUsesDefault|TestDeviceAuthorizationDefaultErrors|TestClientResponseLimit|TestClientDefaultDeadline|TestClientMultipartDefault|TestSignedDownload|TestMatrixDepartmentDefaults|TestMatrixImportRecognizes|TestMatrixImportKeepsExplicit|TestApprovalPlan"
 
   publish:
-    needs: [checks, windows-security]
-    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'qfeius/contract-cli'
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'qfeius/contract-cli' && !github.event.deleted
     runs-on: ubuntu-latest
     permissions:
+      actions: read
+      pull-requests: read
       contents: write
       id-token: write
     steps:
@@ -78,6 +77,15 @@ jobs:
       - name: Validate release metadata
         id: metadata
         run: node scripts/release-metadata.js "$GITHUB_REF_NAME"
+      - name: Verify release source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git merge-base --is-ancestor HEAD refs/remotes/origin/release || {
+            echo "::error::The tagged commit must belong to the release branch."
+            exit 1
+          }
+          node scripts/release-source.js
       - name: Publish GitHub Release
         uses: goreleaser/goreleaser-action@v6
         with:
