@@ -1,0 +1,6 @@
+interface:
+  display_name: "协商效率与操作数据分析"
+  short_description: "通过个人身份（USER）Open API 通道调用角色授权的协商操作记录查询接口，按个人和租户（角色与人员维度）统计参与协商合同数、确认审阅与定稿用时及平均每协商协商用时"
+  default_prompt: "使用 $zhishu-cooperation-efficiency 查询本月（按协商发起时间）当前角色权限范围内的协商效率：个人查询输出概览与明细；租户整体查询输出总览卡、角色维度与人员维度（按平均每协商协商用时降序）。"
+policy:
+  allow_implicit_invocation: true

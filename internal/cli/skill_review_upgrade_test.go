@@ -27,8 +27,8 @@ func TestSkillSyncUpgradeAddsBundledReviewSkills(t *testing.T) {
 			count++
 		}
 	}
-	if count != 28 {
-		t.Fatalf("integrated distributable Skill count = %d, want 28", count)
+	if count != 30 {
+		t.Fatalf("integrated distributable Skill count = %d, want 30", count)
 	}
 	previous := fstest.MapFS{}
 	err = fs.WalkDir(contractskills.FS, ".", func(path string, entry fs.DirEntry, walkErr error) error {
@@ -39,7 +39,8 @@ func TestSkillSyncUpgradeAddsBundledReviewSkills(t *testing.T) {
 			if path == "contract-cli-review" || path == "contract-cli-review-rule" || path == "contract-cooperation-chat-group" ||
 				path == "contract-approval-efficiency" || path == "contract-cli-approval-actions" || path == "contract-expiry-query" ||
 				path == "contract-cooperation-chat" || path == "contract-sharev1-2" || path == "contract-review-records" ||
-				path == "contract-submit" || path == "contract-process-person-replace" {
+				path == "contract-submit" || path == "contract-process-person-replace" ||
+				path == "contract-cooperation-transfer" || path == "zhishu-cooperation-efficiency" {
 				return fs.SkipDir
 			}
 			return nil
@@ -69,13 +70,18 @@ func TestSkillSyncUpgradeAddsBundledReviewSkills(t *testing.T) {
 	if err := makeApp(contractskills.FS, &output).Run(context.Background(), []string{"__internal", "skill-sync-on-install"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"contract-cli-review", "contract-cli-review-rule", "contract-cooperation-chat-group", "contract-approval-efficiency", "contract-cli-approval-actions", "contract-expiry-query", "contract-cooperation-chat", "contract-sharev1-2", "contract-review-records", "contract-submit", "contract-process-person-replace"} {
+	for _, name := range []string{"contract-cli-review", "contract-cli-review-rule", "contract-cooperation-chat-group", "contract-approval-efficiency", "contract-cli-approval-actions", "contract-expiry-query", "contract-cooperation-chat", "contract-sharev1-2", "contract-review-records", "contract-submit", "contract-process-person-replace", "contract-cooperation-transfer", "zhishu-cooperation-efficiency"} {
 		body, err := os.ReadFile(filepath.Join(target, name, "SKILL.md"))
 		if err != nil || !strings.Contains(string(body), "name: "+name) {
 			t.Fatalf("new official Skill %s missing or invalid: %v", name, err)
 		}
 	}
 	for _, path := range []string{
+		"contract-cooperation-transfer/agents/openai.yaml",
+		"contract-cooperation-transfer/references/lookup.md",
+		"contract-cooperation-transfer/references/transfer.md",
+		"zhishu-cooperation-efficiency/agents/openai.yaml",
+		"zhishu-cooperation-efficiency/references/api-and-metrics.md",
 		"contract-cooperation-chat/references/contract-cli.md",
 		"contract-sharev1-2/references/api.md",
 		"contract-sharev1-2/references/business-rules.md",

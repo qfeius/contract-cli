@@ -1,3 +1,9 @@
+## 2026-12-30 - 新增协商转办和协商效率统计 Skill
+- 来源：原开发分支 contract-cooperation-transfer（258db9d）和 zhishu-cooperation-efficiency（ff34c90）。
+- 转办先展示清单并等待确认，逐份办理并核对；效率统计通过个人 Open API 只读查询角色授权范围内的记录。
+- 补齐两个 Skill 的 Agent 调用声明，更新 internal/cli 的安装和升级回归，覆盖 30 个 Skill 及新增参考文件。
+- 使用 release 原有打包规则与生产环境限制，不改变 CLI 运行逻辑。
+
 ## 2026-12-30 - PR 完整检查，版本标签直接发布
 - 范围：.github/workflows/release.yml、scripts/release-source.js、tests/release/workflow.test.js 及发布和 npm 授权说明。
 - 仅面向 release 的 PR 跑三平台检查，去掉分支 push 触发；主仓版本标签独立进入 publish，不依赖跳过的任务。
